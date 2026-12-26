@@ -292,10 +292,19 @@
         }
       }
 
-      el.stability = clamp(1 - (voltageError * 0.4 + Math.abs(el.frequencyHz - 60) / 4.5 + tempStress * 0.35), 0, 1);
+      // Primary objective: uninterrupted DC flow maintains stability; interruptions drain it
+      if (el.circuitComplete && el.commutationSynced) {
+        el.stability = clamp(el.stability + dt * 0.095, 0, 1);
+      } else if (!el.brushesConnected) {
+        el.stability = clamp(el.stability - dt * 0.14, 0, 1);
+      } else {
+        el.stability = clamp(el.stability - dt * 0.19, 0, 1);
+      }
 
       // Hard-difficulty trip protections
-      if (el.coreTempC >= el.thermalLimitC) {
+      if (el.stability <= 0) {
+        tripBreaker(state, 'DC STABILITY COLLAPSE');
+      } else if (el.coreTempC >= el.thermalLimitC) {
         tripBreaker(state, `THERMAL RUNAWAY (${el.coreTempC.toFixed(1)}°C)`);
       } else if (el.busVoltage < 405) {
         tripBreaker(state, `UNDERVOLTAGE (${el.busVoltage.toFixed(1)}V)`);
@@ -316,7 +325,7 @@
       el.rotorAngleRad += (el.commutatorRpm / 60) * Math.PI * 2 * dt * 0.14;
       el.coreTempC = Math.max(env.ambientTempC, el.coreTempC - ((el.coreTempC - env.ambientTempC) * 0.12 + 0.8) * dt);
       el.arcRisk = Math.max(0, el.arcRisk - dt * 0.35);
-      el.stability = 0;
+      el.stability = clamp(el.stability - dt * 0.08, 0, 1);
 
       for (const node of state.nodes) {
         node.status = node.enabled ? 'NO POWER' : 'OFFLINE';

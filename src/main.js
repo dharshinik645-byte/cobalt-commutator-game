@@ -20,6 +20,8 @@
   const hudLoad = document.getElementById('hud-load');
   const hudTemp = document.getElementById('hud-temp');
   const hudArc = document.getElementById('hud-arc');
+  const hudStability = document.getElementById('hud-stability');
+  const hudStabilityBar = document.getElementById('hud-stability-bar');
   const hudStatus = document.getElementById('hud-status');
   const hudUptime = document.getElementById('hud-uptime');
   const faultLogEl = document.getElementById('fault-log');
@@ -74,6 +76,14 @@
 
     setValueClass(hudTemp, el.coreTempC > 98 ? 'crit' : el.coreTempC > 78 ? 'warn' : 'ok');
     setValueClass(hudArc, el.arcRisk > 0.7 ? 'crit' : el.arcRisk > 0.42 ? 'warn' : 'ok');
+
+    const stabPct = Math.round(el.stability * 100);
+    hudStability.textContent = `${stabPct}%`;
+    hudStabilityBar.style.width = `${stabPct}%`;
+    const stabLevel = stabPct < 35 ? 'crit' : stabPct < 65 ? 'warn' : 'ok';
+    setValueClass(hudStability, stabLevel);
+    hudStabilityBar.style.backgroundColor =
+      stabLevel === 'crit' ? '#ef4444' : stabLevel === 'warn' ? '#f59e0b' : '#22c55e';
 
     let statusText = state.mode;
     if (state.mode === 'PLAYING') {
