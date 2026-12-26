@@ -24,20 +24,192 @@
     }
   }
 
+  function drawCobaltCrystalCluster(ctx, x, y, scale, angle, pulse) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    ctx.scale(scale, scale);
+
+    // Soft mineral glow
+    const glow = ctx.createRadialGradient(0, 0, 2, 0, 0, 28);
+    glow.addColorStop(0, `rgba(56, 189, 248, ${0.26 + pulse * 0.14})`);
+    glow.addColorStop(1, 'rgba(29, 78, 216, 0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(0, 0, 28, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Faceted cobalt spikes
+    const spikes = [
+      { dx: -10, dy: 2, w: 7, h: 18, tilt: -0.35, light: '#38bdf8', dark: '#1d4ed8' },
+      { dx: 0, dy: 4, w: 9, h: 26, tilt: 0.05, light: '#7dd3fc', dark: '#2563eb' },
+      { dx: 11, dy: 3, w: 7, h: 19, tilt: 0.38, light: '#38bdf8', dark: '#1e40af' },
+      { dx: -3, dy: 8, w: 5, h: 12, tilt: -0.18, light: '#bae6fd', dark: '#1d4ed8' },
+    ];
+    for (const s of spikes) {
+      ctx.save();
+      ctx.translate(s.dx, s.dy);
+      ctx.rotate(s.tilt);
+      ctx.fillStyle = s.dark;
+      ctx.beginPath();
+      ctx.moveTo(0, -s.h);
+      ctx.lineTo(s.w * 0.6, -s.h * 0.25);
+      ctx.lineTo(s.w * 0.45, 4);
+      ctx.lineTo(-s.w * 0.45, 4);
+      ctx.lineTo(-s.w * 0.6, -s.h * 0.25);
+      ctx.closePath();
+      ctx.fill();
+
+      // Highlight facet
+      ctx.fillStyle = s.light;
+      ctx.beginPath();
+      ctx.moveTo(0, -s.h);
+      ctx.lineTo(0, 4);
+      ctx.lineTo(-s.w * 0.45, 4);
+      ctx.lineTo(-s.w * 0.6, -s.h * 0.25);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  function drawHazardStripeRect(ctx, x, y, w, h) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x, y, w, h);
+    ctx.clip();
+    ctx.fillStyle = '#1f2937';
+    ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = 'rgba(245, 158, 11, 0.72)';
+    const stripeW = 10;
+    for (let sx = x - h; sx < x + w + h; sx += stripeW * 2) {
+      ctx.beginPath();
+      ctx.moveTo(sx, y + h);
+      ctx.lineTo(sx + stripeW, y + h);
+      ctx.lineTo(sx + stripeW + h, y);
+      ctx.lineTo(sx + h, y);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawMetallicPlatform(ctx, x, y, w, h, hasRailing) {
+    ctx.save();
+    // Main steel girder body
+    const deckGrad = ctx.createLinearGradient(0, y, 0, y + h);
+    deckGrad.addColorStop(0, '#334155');
+    deckGrad.addColorStop(0.28, '#1e293b');
+    deckGrad.addColorStop(1, '#0b1220');
+    ctx.fillStyle = deckGrad;
+    ctx.fillRect(x, y, w, h);
+
+    // Top grate edge highlight
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(x, y, w, 3);
+
+    // Hazard stripe trim
+    drawHazardStripeRect(ctx, x + 2, y + h - 5, w - 4, 4);
+
+    // Rivets
+    ctx.fillStyle = '#64748b';
+    for (let rx = x + 16; rx < x + w - 10; rx += 34) {
+      ctx.fillRect(rx, y + 6, 3, 3);
+    }
+
+    // Diagonal truss struts underneath
+    ctx.strokeStyle = 'rgba(51, 65, 85, 0.55)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x + 8, y + h);
+    ctx.lineTo(x + 28, y + h + 22);
+    ctx.moveTo(x + w - 8, y + h);
+    ctx.lineTo(x + w - 28, y + h + 22);
+    ctx.stroke();
+
+    // Optional safety railing
+    if (hasRailing) {
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(x + 4, y - 18);
+      ctx.lineTo(x + w - 4, y - 18);
+      ctx.moveTo(x + 4, y - 9);
+      ctx.lineTo(x + w - 4, y - 9);
+      for (let px = x + 8; px < x + w - 4; px += 44) {
+        ctx.moveTo(px, y);
+        ctx.lineTo(px, y - 18);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawCatenaryCable(ctx, x1, y1, x2, y2, sag, width, color) {
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.quadraticCurveTo((x1 + x2) * 0.5, Math.max(y1, y2) + sag, x2, y2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawWarningBeacon(ctx, x, y, phase, alertLevel) {
+    const isCrit = alertLevel === 'crit';
+    const pulse = 0.5 + 0.5 * Math.sin(phase * (isCrit ? 9.5 : 2.6));
+    const coreColor = isCrit ? '#ef4444' : '#f59e0b';
+    const glowColor = isCrit
+      ? `rgba(239, 68, 68, ${0.18 + pulse * 0.36})`
+      : `rgba(245, 158, 11, ${0.12 + pulse * 0.24})`;
+
+    ctx.save();
+    // Fixture housing
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(x - 7, y - 4, 14, 8);
+    // Volumetric halo
+    const grad = ctx.createRadialGradient(x, y + 6, 1, x, y + 6, isCrit ? 48 : 34);
+    grad.addColorStop(0, glowColor);
+    grad.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(x, y + 6, isCrit ? 48 : 34, 0, Math.PI * 2);
+    ctx.fill();
+    // Glowing lens
+    ctx.fillStyle = coreColor;
+    ctx.globalAlpha = 0.55 + pulse * 0.45;
+    ctx.beginPath();
+    ctx.arc(x, y + 6, 4.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
   function drawCavernBackdrop(ctx, state, w, h) {
+    const el = state.electrical;
+    const t = state.time.simTime || 0;
+    const pulse = 0.5 + 0.5 * Math.sin(t * 2.0);
+    const alertLevel =
+      state.mode === 'TRIPPED' || el.coreTempC > 98 || el.arcRisk > 0.72
+        ? 'crit'
+        : el.coreTempC > 78 || el.arcRisk > 0.42
+        ? 'warn'
+        : 'normal';
+
     // Deep-crust vertical gradient
     const bg = ctx.createLinearGradient(0, 0, 0, h);
-    bg.addColorStop(0, '#04070d');
-    bg.addColorStop(0.5, '#070d1a');
-    bg.addColorStop(1, '#03050a');
+    bg.addColorStop(0, '#03060c');
+    bg.addColorStop(0.45, '#070e1c');
+    bg.addColorStop(1, '#03060b');
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, w, h);
 
-    // Subtle rock strata bands
+    // Subtle rock strata bands in the far background
     ctx.save();
     ctx.strokeStyle = 'rgba(30, 47, 74, 0.28)';
     ctx.lineWidth = 1;
-    const strataCount = 8;
+    const strataCount = 9;
     for (let i = 1; i < strataCount; i++) {
       const yBase = (h / strataCount) * i;
       ctx.beginPath();
@@ -49,30 +221,166 @@
       ctx.stroke();
     }
 
-    // Engineering grid
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.045)';
-    ctx.lineWidth = 1;
-    const step = 48;
-    for (let x = 0; x < w; x += step) {
-      ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, h);
-      ctx.stroke();
+    // Background industrial silos / cooling pipes behind main chamber
+    ctx.fillStyle = '#0a1222';
+    ctx.strokeStyle = '#16243d';
+    ctx.lineWidth = 1.5;
+    for (const sx of [430, 470, 772, 812]) {
+      ctx.fillRect(sx, 110, 26, h - 180);
+      ctx.strokeRect(sx, 110, 26, h - 180);
+      // Pipe flanges
+      ctx.fillStyle = '#1b2c48';
+      for (let py = 160; py < h - 90; py += 95) {
+        ctx.fillRect(sx - 3, py, 32, 6);
+      }
+      ctx.fillStyle = '#0a1222';
     }
-    for (let y = 0; y < h; y += step) {
+
+    // Horizontal overhead crane / hoist girder
+    ctx.fillStyle = '#0e172a';
+    ctx.fillRect(0, 54, w, 18);
+    ctx.fillStyle = '#1e2f4a';
+    ctx.fillRect(0, 54, w, 2);
+    ctx.fillRect(0, 70, w, 2);
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.08)';
+    ctx.lineWidth = 1;
+    for (let gx = 0; gx < w; gx += 32) {
       ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(w, y);
+      ctx.moveTo(gx, 56);
+      ctx.lineTo(gx + 16, 70);
+      ctx.lineTo(gx + 32, 56);
       ctx.stroke();
     }
 
+    // Heavy structural steel arches framing the shaft
+    for (const ax of [340, 940]) {
+      const colW = 28;
+      const colGrad = ctx.createLinearGradient(ax - colW / 2, 0, ax + colW / 2, 0);
+      colGrad.addColorStop(0, '#0a111f');
+      colGrad.addColorStop(0.5, '#1e2c44');
+      colGrad.addColorStop(1, '#09101c');
+      ctx.fillStyle = colGrad;
+      ctx.fillRect(ax - colW / 2, 54, colW, h - 54);
+      ctx.strokeStyle = '#293c5a';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(ax - colW / 2, 54, colW, h - 54);
+    }
+
+    // Dark rocky cavern walls (left, right, ceiling, floor silhouettes)
+    const rockGradL = ctx.createLinearGradient(0, 0, 130, 0);
+    rockGradL.addColorStop(0, '#04070d');
+    rockGradL.addColorStop(0.65, '#0b1220');
+    rockGradL.addColorStop(1, '#121d33');
+    ctx.fillStyle = rockGradL;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(96, 0);
+    ctx.lineTo(74, 92);
+    ctx.lineTo(108, 178);
+    ctx.lineTo(68, 285);
+    ctx.lineTo(98, 410);
+    ctx.lineTo(64, 520);
+    ctx.lineTo(116, 635);
+    ctx.lineTo(148, h);
+    ctx.lineTo(0, h);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#1e2f4a';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    const rockGradR = ctx.createLinearGradient(w, 0, w - 130, 0);
+    rockGradR.addColorStop(0, '#04070d');
+    rockGradR.addColorStop(0.65, '#0b1220');
+    rockGradR.addColorStop(1, '#121d33');
+    ctx.fillStyle = rockGradR;
+    ctx.beginPath();
+    ctx.moveTo(w, 0);
+    ctx.lineTo(w - 92, 0);
+    ctx.lineTo(w - 68, 108);
+    ctx.lineTo(w - 104, 210);
+    ctx.lineTo(w - 66, 330);
+    ctx.lineTo(w - 96, 445);
+    ctx.lineTo(w - 70, 560);
+    ctx.lineTo(w - 122, 650);
+    ctx.lineTo(w - 154, h);
+    ctx.lineTo(w, h);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#1e2f4a';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Ceiling rock ridge
+    ctx.fillStyle = '#060a13';
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(w, 0);
+    ctx.lineTo(w, 42);
+    ctx.lineTo(w * 0.84, 28);
+    ctx.lineTo(w * 0.68, 52);
+    ctx.lineTo(w * 0.52, 24);
+    ctx.lineTo(w * 0.34, 48);
+    ctx.lineTo(w * 0.18, 28);
+    ctx.lineTo(0, 44);
+    ctx.closePath();
+    ctx.fill();
+
+    // Glowing cobalt ore deposits embedded in the rocky walls
+    drawCobaltCrystalCluster(ctx, 76, 152, 1.0, 0.9, pulse);
+    drawCobaltCrystalCluster(ctx, 64, 345, 0.88, 1.35, pulse);
+    drawCobaltCrystalCluster(ctx, 84, 578, 1.15, 0.72, pulse);
+    drawCobaltCrystalCluster(ctx, w - 78, 178, 0.95, -1.1, pulse);
+    drawCobaltCrystalCluster(ctx, w - 68, 392, 1.1, -1.4, pulse);
+    drawCobaltCrystalCluster(ctx, w - 92, 604, 0.9, -0.78, pulse);
+
+    // Overhead sagging electrical cables
+    drawCatenaryCable(ctx, 80, 72, 340, 72, 34, 3, '#0f172a');
+    drawCatenaryCable(ctx, 80, 76, 340, 76, 46, 2, 'rgba(56, 189, 248, 0.25)');
+    drawCatenaryCable(ctx, 340, 72, 640, 220, 42, 3.5, '#111827');
+    drawCatenaryCable(ctx, 940, 72, 640, 220, 42, 3.5, '#111827');
+    drawCatenaryCable(ctx, 940, 72, w - 70, 72, 38, 3, '#0f172a');
+    drawCatenaryCable(ctx, 940, 78, w - 70, 78, 52, 2, 'rgba(245, 158, 11, 0.22)');
+
+    // Faint engineering grid in the central shaft
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.04)';
+    ctx.lineWidth = 1;
+    const step = 48;
+    for (let x = 354; x < 926; x += step) {
+      ctx.beginPath();
+      ctx.moveTo(x, 72);
+      ctx.lineTo(x, h - 80);
+      ctx.stroke();
+    }
+    for (let y = 72; y < h - 80; y += step) {
+      ctx.beginPath();
+      ctx.moveTo(354, y);
+      ctx.lineTo(926, y);
+      ctx.stroke();
+    }
+
+    // Metallic platforms & catwalks supporting the commutator and substations
+    drawMetallicPlatform(ctx, 110, 242, 232, 16, true);
+    drawMetallicPlatform(ctx, 110, 530, 232, 16, true);
+    drawMetallicPlatform(ctx, 938, 242, 232, 16, true);
+    drawMetallicPlatform(ctx, 938, 444, 232, 16, false);
+    drawMetallicPlatform(ctx, 410, 560, 460, 22, true);
+    // Main floor deck
+    drawMetallicPlatform(ctx, 0, h - 22, w, 22, false);
+
+    // Warning beacons on steel arches and central deck
+    drawWarningBeacon(ctx, 340, 128, t, alertLevel);
+    drawWarningBeacon(ctx, 940, 128, t + 1.1, alertLevel);
+    drawWarningBeacon(ctx, 430, 548, t + 0.5, alertLevel);
+    drawWarningBeacon(ctx, 850, 548, t + 1.6, alertLevel);
+
     // Shaft depth markers
-    ctx.fillStyle = 'rgba(123, 145, 178, 0.35)';
+    ctx.fillStyle = 'rgba(148, 179, 219, 0.52)';
     ctx.font = '10px ui-monospace, Consolas, monospace';
-    ctx.fillText('DEPTH -1,408m  //  SECTOR G1408  //  COBALT VEIN B-4', 16, 22);
+    ctx.fillText('DEPTH -1,408m  //  SECTOR G1408  //  COBALT VEIN B-4', 18, 22);
     ctx.fillText(
       `SEISMIC: ${(state.environment.seismicActivity * 100).toFixed(0)}%   AMBIENT: ${state.environment.ambientTempC.toFixed(1)}°C`,
-      16,
+      18,
       36
     );
     ctx.restore();
