@@ -111,6 +111,9 @@
         frequencyHz: 0,
         phaseAngleRad: 0,
         rotorAngleRad: 0,
+        innerRotorAngleRad: 0,
+        rotorAngleDeg: 0,
+        contactAlignment: 1.0, // 0..1 angular alignment with active brush contact
         commutatorRpm: 0,
         targetRpm: 1800,
         brushPosition: 'A', // 'A' | 'B' (player-controlled brush contact)

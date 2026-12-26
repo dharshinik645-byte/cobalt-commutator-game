@@ -517,6 +517,28 @@
     ctx.fillText('B', 0, -radius * 0.71);
     ctx.restore();
 
+    // Secondary counter-rotating induction rotor ring
+    ctx.save();
+    ctx.rotate(el.innerRotorAngleRad || 0);
+    ctx.strokeStyle = el.breakerClosed ? 'rgba(56, 189, 248, 0.4)' : 'rgba(71, 85, 105, 0.35)';
+    ctx.lineWidth = 3;
+    ctx.setLineDash([8, 6]);
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 0.51, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+
+    // Angular alignment indicator arc on housing rim
+    const alignAbs = Math.max(0, Math.min(1, el.contactAlignment || 0));
+    if (el.breakerClosed && el.brushesConnected) {
+      ctx.strokeStyle = alignAbs > 0.2 ? '#22c55e' : '#f59e0b';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, radius + 16, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * alignAbs);
+      ctx.stroke();
+    }
+
     // Player-controlled sliding brush contacts (Position A = upper, Position B = lower)
     // Connected: seated flush against rotor ring; Disconnected: retracted outward with clear gap
     const brushOffsetY = el.brushPosition === 'A' ? -22 : 22;
@@ -599,7 +621,11 @@
     ctx.strokeRect(-barW / 2, barY, barW, barH);
     ctx.fillStyle = '#94a3b8';
     ctx.font = '9px ui-monospace, Consolas, monospace';
-    ctx.fillText(`DC FLOW ${Math.round(el.dcFlow * 100)}%  //  CLICK OR [F] FLIP BRUSHES`, 0, barY + 20);
+    ctx.fillText(
+      `DC FLOW ${Math.round(el.dcFlow * 100)}%  //  ${el.rotorAngleDeg || 0}°  //  [F] FLIP  [C] CONN`,
+      0,
+      barY + 20
+    );
 
     // Sparks
     for (const s of state.particles.sparks) {

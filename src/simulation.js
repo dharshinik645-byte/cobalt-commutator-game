@@ -211,12 +211,20 @@
       const targetRpm = (el.frequencyHz / el.nominalFreqHz) * el.targetRpm;
       el.commutatorRpm += (targetRpm - el.commutatorRpm) * Math.min(1, dt * 3.2);
       // Half-revolution polarity alternation (playable hard-sim pace)
-      el.rotorAngleRad += (el.commutatorRpm / 60) * Math.PI * 2 * dt * 0.032;
+      const deltaAngle = (el.commutatorRpm / 60) * Math.PI * 2 * dt * 0.032;
+      el.rotorAngleRad += deltaAngle;
+      el.innerRotorAngleRad -= deltaAngle * 1.45;
       el.phaseAngleRad += el.frequencyHz * Math.PI * 2 * dt;
 
       const normAngle = ((el.rotorAngleRad % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+      el.rotorAngleDeg = Math.round((normAngle * 180) / Math.PI) % 360;
       el.rotorPolarity = normAngle < Math.PI ? 'A' : 'B';
-      el.commutationSynced = el.brushesConnected && el.brushPosition === el.rotorPolarity;
+      // Continuous angular alignment: peaks at 90° / 270°, dips near the 0° / 180° split line
+      const angularQuality = Math.abs(Math.sin(normAngle));
+      el.contactAlignment = el.brushesConnected
+        ? (el.brushPosition === el.rotorPolarity ? angularQuality : -angularQuality * 0.5)
+        : 0;
+      el.commutationSynced = el.brushesConnected && el.brushPosition === el.rotorPolarity && angularQuality > 0.14;
 
       if (!el.brushesConnected) {
         el.syncStreakSec = 0;
