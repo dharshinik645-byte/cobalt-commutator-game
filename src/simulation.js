@@ -84,6 +84,21 @@
     }
   }
 
+  function flipBrushes(state) {
+    const el = state.electrical;
+    el.brushPosition = el.brushPosition === 'A' ? 'B' : 'A';
+    el.lastFlipTime = state.time.simTime;
+    const matched = el.brushPosition === el.rotorPolarity;
+    if (el.breakerClosed) {
+      spawnSparkBurst(state, matched ? 4 : 10, matched ? 0.35 : 0.85);
+    }
+    G1408.pushLog(
+      state,
+      matched ? 'info' : 'warn',
+      `Brushes flipped to POS ${el.brushPosition} (${matched ? 'DC SYNC' : 'PHASE MISMATCH'}).`
+    );
+  }
+
   function purgeCoolant(state) {
     if (state.electrical.coolantCooldown > 0) {
       G1408.pushLog(state, 'warn', `Coolant recharging (${state.electrical.coolantCooldown.toFixed(1)}s).`);
@@ -176,20 +191,41 @@
       // Commutator rotor RPM tracks frequency
       const targetRpm = (el.frequencyHz / el.nominalFreqHz) * el.targetRpm;
       el.commutatorRpm += (targetRpm - el.commutatorRpm) * Math.min(1, dt * 3.2);
-      el.rotorAngleRad += (el.commutatorRpm / 60) * Math.PI * 2 * dt * 0.14;
+      // Half-revolution polarity alternation (playable hard-sim pace)
+      el.rotorAngleRad += (el.commutatorRpm / 60) * Math.PI * 2 * dt * 0.032;
       el.phaseAngleRad += el.frequencyHz * Math.PI * 2 * dt;
+
+      const normAngle = ((el.rotorAngleRad % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+      el.rotorPolarity = normAngle < Math.PI ? 'A' : 'B';
+      el.commutationSynced = el.brushPosition === el.rotorPolarity;
+
+      if (el.commutationSynced) {
+        el.syncStreakSec += dt;
+        el.dcFlow = clamp(el.dcFlow + dt * 0.85, 0, 1);
+      } else {
+        el.syncStreakSec = 0;
+        el.dcFlow = clamp(el.dcFlow - dt * 0.55, 0, 1);
+      }
+
+      const rectifiedVoltageFactor = 0.42 + el.dcFlow * 0.58;
+      el.dcCurrentA = (el.totalLoadKW * 1000) / Math.max(120, el.busVoltage) * (el.commutationSynced ? 1 : -0.45);
 
       // Thermal simulation
       const ambientCooling = (el.coreTempC - env.ambientTempC) * 0.055;
-      const ohmicHeating = (Math.pow(loadRatio, 1.8) * 6.4) + Math.max(0, netHeatRate) * 1.15;
+      const mismatchHeat = el.commutationSynced ? 0 : 4.2;
+      const ohmicHeating = (Math.pow(loadRatio, 1.8) * 6.4) + Math.max(0, netHeatRate) * 1.15 + mismatchHeat;
       const activeCooling = netHeatRate < 0 ? Math.abs(netHeatRate) * 2.1 : 0;
       el.coreTempC = Math.max(env.ambientTempC, el.coreTempC + (ohmicHeating - ambientCooling - activeCooling) * dt);
 
       // Brush wear & arc risk
-      el.brushWear = clamp(el.brushWear + (0.002 + loadRatio * 0.008) * dt, 0, 1);
-      const voltageError = Math.abs(el.busVoltage - el.nominalVoltage) / 60;
+      el.brushWear = clamp(el.brushWear + (0.002 + loadRatio * 0.008 + (el.commutationSynced ? 0 : 0.015)) * dt, 0, 1);
+      const voltageError = Math.abs(el.busVoltage * rectifiedVoltageFactor - el.nominalVoltage) / 60;
       const tempStress = clamp((el.coreTempC - 75) / 45, 0, 1);
-      const targetArc = clamp(voltageError * 0.45 + tempStress * 0.4 + el.brushWear * 0.25 + seismicSpike, 0, 1);
+      const targetArc = clamp(
+        voltageError * 0.35 + tempStress * 0.4 + el.brushWear * 0.25 + seismicSpike + (el.commutationSynced ? 0 : 0.38),
+        0,
+        1
+      );
       el.arcRisk += (targetArc - el.arcRisk) * Math.min(1, dt * 2.5);
 
       if (Math.random() < (0.05 + el.arcRisk * 0.45)) {
@@ -238,10 +274,13 @@
       }
     }
 
-    // Write waveform sample for canvas oscilloscope
-    const amp = el.breakerClosed ? el.busVoltage / el.nominalVoltage : 0.02;
-    const harmonic = el.arcRisk * 0.28 * Math.sin(el.phaseAngleRad * 3.0);
-    const sample = Math.sin(el.phaseAngleRad * 0.25) * amp + harmonic;
+    // Write waveform sample for canvas oscilloscope (rectified DC when synced, reversed dip when mismatched)
+    const amp = el.breakerClosed ? (el.busVoltage / el.nominalVoltage) : 0.02;
+    const harmonic = el.arcRisk * 0.22 * Math.sin(el.phaseAngleRad * 3.0);
+    const rectifiedWave = Math.abs(Math.sin(el.phaseAngleRad * 0.22));
+    const sample = el.breakerClosed
+      ? (el.commutationSynced ? (0.3 + rectifiedWave * 0.7) * amp : -rectifiedWave * amp * 0.85) + harmonic
+      : 0;
     state.scope.samples[state.scope.writeIndex] = sample;
     state.scope.writeIndex = (state.scope.writeIndex + 1) % state.scope.samples.length;
   }
@@ -251,4 +290,5 @@
   G1408.toggleNode = toggleNode;
   G1408.adjustTrim = adjustTrim;
   G1408.purgeCoolant = purgeCoolant;
+  G1408.flipBrushes = flipBrushes;
 })();

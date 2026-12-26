@@ -475,39 +475,86 @@
     ctx.fill();
     ctx.stroke();
 
-    // Rotating commutator segments
+    // Rotating cobalt-alloy commutator segments (two distinct polarity halves: A & B)
     ctx.save();
     ctx.rotate(el.rotorAngleRad);
     const segments = 12;
     for (let i = 0; i < segments; i++) {
       const a0 = (i / segments) * Math.PI * 2;
-      const a1 = ((i + 0.72) / segments) * Math.PI * 2;
+      const a1 = ((i + 0.74) / segments) * Math.PI * 2;
+      const isHalfA = i < segments / 2;
       ctx.beginPath();
       ctx.arc(0, 0, radius, a0, a1);
       ctx.arc(0, 0, radius * 0.56, a1, a0, true);
       ctx.closePath();
       if (!el.breakerClosed) {
-        ctx.fillStyle = i % 2 === 0 ? '#17253e' : '#0f192b';
-      } else if (heatRatio > 0.7) {
-        ctx.fillStyle = i % 2 === 0 ? '#b91c1c' : '#1d4ed8';
+        ctx.fillStyle = isHalfA ? '#17253e' : '#251f33';
+      } else if (heatRatio > 0.72) {
+        ctx.fillStyle = isHalfA ? '#dc2626' : '#f59e0b';
       } else {
-        ctx.fillStyle = i % 2 === 0 ? '#1d4ed8' : '#0ea5e9';
+        ctx.fillStyle = isHalfA ? '#0ea5e9' : '#1d4ed8';
       }
       ctx.fill();
       ctx.strokeStyle = '#060c18';
       ctx.lineWidth = 1.5;
       ctx.stroke();
     }
+
+    // Commutation split line across rotor diameter
+    ctx.strokeStyle = 'rgba(226, 232, 240, 0.45)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-radius, 0);
+    ctx.lineTo(radius, 0);
+    ctx.stroke();
+
+    // Polarity labels on rotor halves
+    ctx.font = 'bold 12px ui-monospace, Consolas, monospace';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#e0f2fe';
+    ctx.fillText('A', 0, radius * 0.79);
+    ctx.fillStyle = '#c7d2fe';
+    ctx.fillText('B', 0, -radius * 0.71);
     ctx.restore();
 
-    // Brush contacts left & right
-    ctx.fillStyle = el.arcRisk > 0.65 ? '#f59e0b' : '#94a3b8';
-    ctx.fillRect(-radius - 20, -10, 14, 20);
-    ctx.fillRect(radius + 6, -10, 14, 20);
+    // Player-controlled sliding brush contacts (Position A = upper, Position B = lower)
+    const brushOffsetY = el.brushPosition === 'A' ? -22 : 22;
+    const brushColor = !el.breakerClosed
+      ? '#94a3b8'
+      : el.commutationSynced
+      ? '#22c55e'
+      : '#f59e0b';
+
+    // Guide rails for brush arms
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(-radius - 26, -34, 6, 68);
+    ctx.fillRect(radius + 20, -34, 6, 68);
+
+    // Position A / B rail ticks
+    ctx.fillStyle = el.brushPosition === 'A' ? '#38bdf8' : '#475569';
+    ctx.font = 'bold 9px ui-monospace, Consolas, monospace';
+    ctx.textAlign = 'right';
+    ctx.fillText('A', -radius - 30, -19);
+    ctx.fillStyle = el.brushPosition === 'B' ? '#38bdf8' : '#475569';
+    ctx.fillText('B', -radius - 30, 25);
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = el.brushPosition === 'A' ? '#38bdf8' : '#475569';
+    ctx.fillText('A', radius + 30, -19);
+    ctx.fillStyle = el.brushPosition === 'B' ? '#38bdf8' : '#475569';
+    ctx.fillText('B', radius + 30, 25);
+
+    // Active brush blocks
+    ctx.fillStyle = brushColor;
+    ctx.shadowColor = brushColor;
+    ctx.shadowBlur = el.breakerClosed ? 8 : 0;
+    ctx.fillRect(-radius - 22, brushOffsetY - 8, 18, 16);
+    ctx.fillRect(radius + 4, brushOffsetY - 8, 18, 16);
+    ctx.shadowBlur = 0;
 
     // Core readout hub
     ctx.fillStyle = '#060b14';
-    ctx.strokeStyle = el.breakerClosed ? '#38bdf8' : '#334155';
+    ctx.strokeStyle = !el.breakerClosed ? '#334155' : el.commutationSynced ? '#38bdf8' : '#f59e0b';
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.arc(0, 0, radius * 0.46, 0, Math.PI * 2);
@@ -516,11 +563,26 @@
 
     ctx.textAlign = 'center';
     ctx.fillStyle = '#e2ecff';
-    ctx.font = 'bold 13px ui-monospace, Consolas, monospace';
-    ctx.fillText(`${Math.round(el.commutatorRpm)} RPM`, 0, -2);
-    ctx.fillStyle = heatRatio > 0.7 ? '#ef4444' : '#7b91b2';
-    ctx.font = '10px ui-monospace, Consolas, monospace';
-    ctx.fillText(`${el.coreTempC.toFixed(1)} °C`, 0, 14);
+    ctx.font = 'bold 12px ui-monospace, Consolas, monospace';
+    ctx.fillText(`POS ${el.brushPosition} / ${el.rotorPolarity}`, 0, -5);
+    ctx.fillStyle = !el.breakerClosed ? '#64748b' : el.commutationSynced ? '#22c55e' : '#f59e0b';
+    ctx.font = 'bold 10px ui-monospace, Consolas, monospace';
+    ctx.fillText(!el.breakerClosed ? 'STANDBY' : el.commutationSynced ? 'DC SYNC' : 'REVERSE', 0, 11);
+
+    // DC flow bar underneath commutator housing
+    const barW = 148;
+    const barH = 8;
+    const barY = radius + 24;
+    ctx.fillStyle = '#0b1220';
+    ctx.fillRect(-barW / 2, barY, barW, barH);
+    ctx.fillStyle = el.commutationSynced ? '#38bdf8' : '#f59e0b';
+    ctx.fillRect(-barW / 2, barY, barW * el.dcFlow, barH);
+    ctx.strokeStyle = '#1e2f4a';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(-barW / 2, barY, barW, barH);
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '9px ui-monospace, Consolas, monospace';
+    ctx.fillText(`DC FLOW ${Math.round(el.dcFlow * 100)}%  //  CLICK OR [F] FLIP BRUSHES`, 0, barY + 20);
 
     // Sparks
     for (const s of state.particles.sparks) {

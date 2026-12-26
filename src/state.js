@@ -113,6 +113,13 @@
         rotorAngleRad: 0,
         commutatorRpm: 0,
         targetRpm: 1800,
+        brushPosition: 'A', // 'A' | 'B' (player-controlled brush contact)
+        rotorPolarity: 'A', // 'A' | 'B' (flips every half-revolution)
+        dcFlow: 1.0, // 0..1 rectified DC quality
+        dcCurrentA: 0,
+        commutationSynced: true,
+        syncStreakSec: 0,
+        lastFlipTime: -1,
         generatorCapKW: 600,
         totalLoadKW: 0,
         coreTempC: 44.0,

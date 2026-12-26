@@ -7,6 +7,7 @@
   const overlay = document.getElementById('boot-overlay');
   const btnStart = document.getElementById('btn-start');
   const btnBreaker = document.getElementById('btn-breaker');
+  const btnFlip = document.getElementById('btn-flip');
   const btnTrimDown = document.getElementById('btn-trim-down');
   const btnTrimUp = document.getElementById('btn-trim-up');
   const btnCoolant = document.getElementById('btn-coolant');
@@ -86,6 +87,9 @@
     btnBreaker.textContent = `BREAKER: ${el.breakerClosed ? 'CLOSED' : 'OPEN'} [SPACE]`;
     btnBreaker.classList.toggle('active', el.breakerClosed);
     btnBreaker.classList.toggle('hazard', state.mode === 'TRIPPED');
+    btnFlip.textContent = `BRUSH: POS ${el.brushPosition} [F]`;
+    btnFlip.classList.toggle('active', el.breakerClosed && el.commutationSynced);
+    btnFlip.classList.toggle('hazard', el.breakerClosed && !el.commutationSynced);
     btnCoolant.textContent =
       el.coolantCooldown > 0
         ? `COOLANT (${el.coolantCooldown.toFixed(1)}s)`
@@ -142,6 +146,7 @@
 
     btnStart.addEventListener('click', () => G1408.toggleBreaker(state));
     btnBreaker.addEventListener('click', () => G1408.toggleBreaker(state));
+    btnFlip.addEventListener('click', () => G1408.flipBrushes(state));
     btnTrimDown.addEventListener('click', () => G1408.adjustTrim(state, -5));
     btnTrimUp.addEventListener('click', () => G1408.adjustTrim(state, 5));
     btnCoolant.addEventListener('click', () => G1408.purgeCoolant(state));
@@ -156,13 +161,29 @@
     canvas.addEventListener('click', (e) => {
       if (state.mode === 'BOOT') return;
       const hit = hitTestNode(e.clientX, e.clientY);
-      if (hit) G1408.toggleNode(state, hit.id);
+      if (hit) {
+        G1408.toggleNode(state, hit.id);
+        return;
+      }
+      // Check click on central cobalt commutator to flip brush contacts
+      const bounds = canvas.getBoundingClientRect();
+      const vp = state.viewport;
+      const lx = (e.clientX - bounds.left - vp.offsetX) / vp.scale;
+      const ly = (e.clientY - bounds.top - vp.offsetY) / vp.scale;
+      const cx = vp.logicalWidth * 0.5;
+      const cy = vp.logicalHeight * 0.48;
+      const radius = Math.min(vp.logicalWidth, vp.logicalHeight) * 0.145 + 34;
+      if (Math.hypot(lx - cx, ly - cy) <= radius) {
+        G1408.flipBrushes(state);
+      }
     });
 
     window.addEventListener('keydown', (e) => {
       if (e.code === 'Space') {
         e.preventDefault();
         G1408.toggleBreaker(state);
+      } else if (e.key === 'f' || e.key === 'F' || e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
+        G1408.flipBrushes(state);
       } else if (e.key === 'q' || e.key === 'Q') {
         G1408.adjustTrim(state, -5);
       } else if (e.key === 'e' || e.key === 'E') {
