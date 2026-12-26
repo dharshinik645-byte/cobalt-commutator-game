@@ -148,6 +148,10 @@ body {
   transition: width 0.08s linear, background-color 0.15s ease;
 }
 
+.meter-fill.meter-cobalt {
+  background: var(--cobalt);
+}
+
 .stage {
   position: relative;
   display: flex;

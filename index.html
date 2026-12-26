@@ -18,30 +18,36 @@
       </div>
 
       <div class="telemetry-strip" aria-label="Primary telemetry">
-        <div class="metric">
-          <span class="label">BUS V</span>
-          <span class="value" id="hud-voltage">480.0 V</span>
+        <div class="metric metric-meter">
+          <span class="label">VOLTAGE</span>
+          <span class="value" id="hud-voltage">0.0 V</span>
+          <div class="meter-track"><div class="meter-fill meter-cobalt" id="hud-voltage-bar"></div></div>
         </div>
         <div class="metric">
-          <span class="label">FREQ</span>
-          <span class="value" id="hud-freq">60.00 Hz</span>
+          <span class="label">FLOW STATUS</span>
+          <span class="value status-pill" id="hud-flow">STANDBY</span>
         </div>
-        <div class="metric">
-          <span class="label">LOAD</span>
-          <span class="value" id="hud-load">0 / 600 kW</span>
-        </div>
-        <div class="metric">
-          <span class="label">CORE TEMP</span>
-          <span class="value" id="hud-temp">48.0 °C</span>
-        </div>
-        <div class="metric">
-          <span class="label">ARC RISK</span>
-          <span class="value" id="hud-arc">0%</span>
+        <div class="metric metric-meter">
+          <span class="label">ROTOR SPEED</span>
+          <span class="value" id="hud-rpm">0 RPM</span>
+          <div class="meter-track"><div class="meter-fill meter-cobalt" id="hud-rpm-bar"></div></div>
         </div>
         <div class="metric metric-meter">
           <span class="label">STABILITY</span>
           <span class="value" id="hud-stability">100%</span>
           <div class="meter-track"><div class="meter-fill" id="hud-stability-bar"></div></div>
+        </div>
+        <div class="metric">
+          <span class="label">BRUSH POS</span>
+          <span class="value" id="hud-brush">A / CONN</span>
+        </div>
+        <div class="metric">
+          <span class="label">LEVEL</span>
+          <span class="value" id="hud-level">LVL 01</span>
+        </div>
+        <div class="metric">
+          <span class="label">SURVIVAL</span>
+          <span class="value" id="hud-timer">00:00</span>
         </div>
         <div class="metric">
           <span class="label">STATUS</span>

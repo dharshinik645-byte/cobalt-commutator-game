@@ -74,6 +74,7 @@
   function createGameState() {
     return {
       title: 'G1408: Cobalt Commutator',
+      level: 1,
       mode: 'BOOT', // BOOT | PLAYING | PAUSED | TRIPPED
       difficulty: 'HARD',
       time: {

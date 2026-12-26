@@ -16,12 +16,15 @@
   const btnReset = document.getElementById('btn-reset');
 
   const hudVoltage = document.getElementById('hud-voltage');
-  const hudFreq = document.getElementById('hud-freq');
-  const hudLoad = document.getElementById('hud-load');
-  const hudTemp = document.getElementById('hud-temp');
-  const hudArc = document.getElementById('hud-arc');
+  const hudVoltageBar = document.getElementById('hud-voltage-bar');
+  const hudFlow = document.getElementById('hud-flow');
+  const hudRpm = document.getElementById('hud-rpm');
+  const hudRpmBar = document.getElementById('hud-rpm-bar');
   const hudStability = document.getElementById('hud-stability');
   const hudStabilityBar = document.getElementById('hud-stability-bar');
+  const hudBrush = document.getElementById('hud-brush');
+  const hudLevel = document.getElementById('hud-level');
+  const hudTimer = document.getElementById('hud-timer');
   const hudStatus = document.getElementById('hud-status');
   const hudUptime = document.getElementById('hud-uptime');
   const faultLogEl = document.getElementById('fault-log');
@@ -59,23 +62,34 @@
   function syncHUD() {
     const el = state.electrical;
     hudVoltage.textContent = `${el.busVoltage.toFixed(1)} V`;
-    hudFreq.textContent = `${el.frequencyHz.toFixed(2)} Hz`;
-    hudLoad.textContent = `${Math.round(el.totalLoadKW)} / ${el.generatorCapKW} kW`;
-    hudTemp.textContent = `${el.coreTempC.toFixed(1)} °C`;
-    hudArc.textContent = `${Math.round(el.arcRisk * 100)}%`;
-    hudUptime.textContent = G1408.formatTime(state.time.simTime);
-
+    const vPct = Math.max(0, Math.min(100, (el.busVoltage / 560) * 100));
+    hudVoltageBar.style.width = `${vPct}%`;
     const vDev = Math.abs(el.busVoltage - el.nominalVoltage);
-    setValueClass(hudVoltage, !el.breakerClosed ? null : vDev > 45 ? 'crit' : vDev > 24 ? 'warn' : 'ok');
+    const vLevel = !el.breakerClosed ? null : vDev > 45 ? 'crit' : vDev > 24 ? 'warn' : 'ok';
+    setValueClass(hudVoltage, vLevel);
+    hudVoltageBar.style.backgroundColor =
+      vLevel === 'crit' ? '#ef4444' : vLevel === 'warn' ? '#f59e0b' : '#38bdf8';
 
-    const fDev = Math.abs(el.frequencyHz - el.nominalFreqHz);
-    setValueClass(hudFreq, !el.breakerClosed ? null : fDev > 2.4 ? 'crit' : fDev > 1.2 ? 'warn' : 'ok');
+    let flowText = 'STANDBY';
+    let flowLevel = null;
+    if (el.breakerClosed) {
+      if (!el.brushesConnected) {
+        flowText = 'DISC / 0A';
+        flowLevel = 'warn';
+      } else if (el.commutationSynced && el.circuitComplete) {
+        flowText = 'DC SYNC';
+        flowLevel = 'ok';
+      } else {
+        flowText = 'REVERSE';
+        flowLevel = 'crit';
+      }
+    }
+    hudFlow.textContent = flowText;
+    setValueClass(hudFlow, flowLevel);
 
-    const loadRatio = el.totalLoadKW / el.generatorCapKW;
-    setValueClass(hudLoad, !el.breakerClosed ? null : loadRatio > 0.94 ? 'crit' : loadRatio > 0.8 ? 'warn' : 'ok');
-
-    setValueClass(hudTemp, el.coreTempC > 98 ? 'crit' : el.coreTempC > 78 ? 'warn' : 'ok');
-    setValueClass(hudArc, el.arcRisk > 0.7 ? 'crit' : el.arcRisk > 0.42 ? 'warn' : 'ok');
+    hudRpm.textContent = `${Math.round(el.commutatorRpm)} RPM`;
+    const rpmPct = Math.max(0, Math.min(100, (el.commutatorRpm / el.targetRpm) * 100));
+    hudRpmBar.style.width = `${rpmPct}%`;
 
     const stabPct = Math.round(el.stability * 100);
     hudStability.textContent = `${stabPct}%`;
@@ -84,6 +98,15 @@
     setValueClass(hudStability, stabLevel);
     hudStabilityBar.style.backgroundColor =
       stabLevel === 'crit' ? '#ef4444' : stabLevel === 'warn' ? '#f59e0b' : '#22c55e';
+
+    hudBrush.textContent = `${el.brushPosition} / ${el.brushesConnected ? 'CONN' : 'DISC'}`;
+    setValueClass(hudBrush, !el.brushesConnected ? 'crit' : el.commutationSynced ? 'ok' : 'warn');
+
+    hudLevel.textContent = `LVL ${String(state.level || 1).padStart(2, '0')}`;
+
+    const tStr = G1408.formatTime(state.time.simTime).replace('T+', '');
+    hudTimer.textContent = tStr;
+    hudUptime.textContent = `T+${tStr}`;
 
     let statusText = state.mode;
     if (state.mode === 'PLAYING') {
