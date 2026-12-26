@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>G1408: Cobalt Commutator</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="badge">G1408</span>
+        <div>
+          <h1>COBALT COMMUTATOR</h1>
+          <p class="subtitle">DEEP CRUST SECTOR &bull; -1,408m &bull; HARD SIM</p>
+        </div>
+      </div>
+
+      <div class="telemetry-strip" aria-label="Primary telemetry">
+        <div class="metric">
+          <span class="label">BUS V</span>
+          <span class="value" id="hud-voltage">480.0 V</span>
+        </div>
+        <div class="metric">
+          <span class="label">FREQ</span>
+          <span class="value" id="hud-freq">60.00 Hz</span>
+        </div>
+        <div class="metric">
+          <span class="label">LOAD</span>
+          <span class="value" id="hud-load">0 / 600 kW</span>
+        </div>
+        <div class="metric">
+          <span class="label">CORE TEMP</span>
+          <span class="value" id="hud-temp">48.0 °C</span>
+        </div>
+        <div class="metric">
+          <span class="label">ARC RISK</span>
+          <span class="value" id="hud-arc">0%</span>
+        </div>
+        <div class="metric">
+          <span class="label">STATUS</span>
+          <span class="value status-pill" id="hud-status">STANDBY</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="stage">
+      <canvas id="game-canvas" aria-label="G1408 Cobalt Commutator simulation canvas"></canvas>
+
+      <div id="boot-overlay" class="overlay">
+        <div class="panel">
+          <p class="eyebrow">SECTOR G1408 &bull; DEPTH -1,408m</p>
+          <h2>COBALT COMMUTATOR</h2>
+          <p class="desc">
+            Deep-crust extraction relies on a high-voltage DC/AC rotary commutator under
+            unstable seismic load. Maintain bus voltage, phase frequency, and core temperature
+            within hard tolerances before the main breaker trips or brushes flash over.
+          </p>
+          <ul class="controls-list">
+            <li><kbd>SPACE</kbd> Main Breaker</li>
+            <li><kbd>1</kbd>–<kbd>5</kbd> / Click Node Toggle</li>
+            <li><kbd>Q</kbd> / <kbd>E</kbd> Voltage Trim</li>
+            <li><kbd>V</kbd> Coolant Purge</li>
+            <li><kbd>P</kbd> Pause</li>
+            <li><kbd>R</kbd> Reset Fault / Restart</li>
+          </ul>
+          <button id="btn-start" type="button">ENERGIZE BUS</button>
+        </div>
+      </div>
+
+      <aside class="hud-drawer" aria-label="Event log">
+        <div class="drawer-head">
+          <span>FAULT &amp; TELEMETRY LOG</span>
+          <span id="hud-uptime">T+00:00</span>
+        </div>
+        <ul id="fault-log" class="log-list"></ul>
+      </aside>
+    </main>
+
+    <footer class="controlbar">
+      <div class="btn-group">
+        <button id="btn-breaker" type="button">BREAKER: OPEN [SPACE]</button>
+        <button id="btn-trim-down" type="button">TRIM - [Q]</button>
+        <button id="btn-trim-up" type="button">TRIM + [E]</button>
+        <button id="btn-coolant" type="button">PURGE COOLANT [V]</button>
+      </div>
+      <div class="btn-group">
+        <button id="btn-pause" type="button">PAUSE [P]</button>
+        <button id="btn-reset" type="button">RESET [R]</button>
+      </div>
+    </footer>
+  </div>
+
+  <script src="src/state.js"></script>
+  <script src="src/simulation.js"></script>
+  <script src="src/renderer.js"></script>
+  <script src="src/main.js"></script>
+</body>
+</html>

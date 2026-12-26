@@ -1,0 +1,191 @@
+(() => {
+  const G1408 = (window.G1408 = window.G1408 || {});
+
+  const canvas = document.getElementById('game-canvas');
+  const ctx = canvas.getContext('2d');
+
+  const overlay = document.getElementById('boot-overlay');
+  const btnStart = document.getElementById('btn-start');
+  const btnBreaker = document.getElementById('btn-breaker');
+  const btnTrimDown = document.getElementById('btn-trim-down');
+  const btnTrimUp = document.getElementById('btn-trim-up');
+  const btnCoolant = document.getElementById('btn-coolant');
+  const btnPause = document.getElementById('btn-pause');
+  const btnReset = document.getElementById('btn-reset');
+
+  const hudVoltage = document.getElementById('hud-voltage');
+  const hudFreq = document.getElementById('hud-freq');
+  const hudLoad = document.getElementById('hud-load');
+  const hudTemp = document.getElementById('hud-temp');
+  const hudArc = document.getElementById('hud-arc');
+  const hudStatus = document.getElementById('hud-status');
+  const hudUptime = document.getElementById('hud-uptime');
+  const faultLogEl = document.getElementById('fault-log');
+
+  let state = G1408.createGameState();
+  let lastLogSignature = '';
+
+  function resizeCanvas() {
+    const rect = canvas.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    state.viewport.width = Math.max(320, rect.width);
+    state.viewport.height = Math.max(240, rect.height);
+    state.viewport.dpr = dpr;
+
+    canvas.width = Math.round(state.viewport.width * dpr);
+    canvas.height = Math.round(state.viewport.height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function setValueClass(el, level) {
+    el.classList.remove('ok', 'warn', 'crit');
+    if (level) el.classList.add(level);
+  }
+
+  function syncHUD() {
+    const el = state.electrical;
+    hudVoltage.textContent = `${el.busVoltage.toFixed(1)} V`;
+    hudFreq.textContent = `${el.frequencyHz.toFixed(2)} Hz`;
+    hudLoad.textContent = `${Math.round(el.totalLoadKW)} / ${el.generatorCapKW} kW`;
+    hudTemp.textContent = `${el.coreTempC.toFixed(1)} °C`;
+    hudArc.textContent = `${Math.round(el.arcRisk * 100)}%`;
+    hudUptime.textContent = G1408.formatTime(state.time.simTime);
+
+    const vDev = Math.abs(el.busVoltage - el.nominalVoltage);
+    setValueClass(hudVoltage, !el.breakerClosed ? null : vDev > 45 ? 'crit' : vDev > 24 ? 'warn' : 'ok');
+
+    const fDev = Math.abs(el.frequencyHz - el.nominalFreqHz);
+    setValueClass(hudFreq, !el.breakerClosed ? null : fDev > 2.4 ? 'crit' : fDev > 1.2 ? 'warn' : 'ok');
+
+    const loadRatio = el.totalLoadKW / el.generatorCapKW;
+    setValueClass(hudLoad, !el.breakerClosed ? null : loadRatio > 0.94 ? 'crit' : loadRatio > 0.8 ? 'warn' : 'ok');
+
+    setValueClass(hudTemp, el.coreTempC > 98 ? 'crit' : el.coreTempC > 78 ? 'warn' : 'ok');
+    setValueClass(hudArc, el.arcRisk > 0.7 ? 'crit' : el.arcRisk > 0.42 ? 'warn' : 'ok');
+
+    let statusText = state.mode;
+    if (state.mode === 'PLAYING') {
+      statusText = el.breakerClosed ? 'ENERGIZED' : 'ISOLATED';
+    }
+    hudStatus.textContent = statusText;
+    setValueClass(
+      hudStatus,
+      state.mode === 'TRIPPED' ? 'crit' : state.mode === 'PAUSED' ? 'warn' : el.breakerClosed ? 'ok' : null
+    );
+
+    btnBreaker.textContent = `BREAKER: ${el.breakerClosed ? 'CLOSED' : 'OPEN'} [SPACE]`;
+    btnBreaker.classList.toggle('active', el.breakerClosed);
+    btnBreaker.classList.toggle('hazard', state.mode === 'TRIPPED');
+    btnCoolant.textContent =
+      el.coolantCooldown > 0
+        ? `COOLANT (${el.coolantCooldown.toFixed(1)}s)`
+        : 'PURGE COOLANT [V]';
+    btnPause.textContent = state.mode === 'PAUSED' ? 'RESUME [P]' : 'PAUSE [P]';
+
+    overlay.classList.toggle('hidden', state.mode !== 'BOOT');
+
+    const logSig = state.faultLog.map((e) => `${e.t.toFixed(1)}:${e.text}`).join('|');
+    if (logSig !== lastLogSignature) {
+      lastLogSignature = logSig;
+      faultLogEl.innerHTML = '';
+      for (const entry of state.faultLog) {
+        const li = document.createElement('li');
+        li.className = entry.level;
+        li.textContent = `[${G1408.formatTime(entry.t)}] ${entry.text}`;
+        faultLogEl.appendChild(li);
+      }
+    }
+  }
+
+  function hitTestNode(clientX, clientY) {
+    const bounds = canvas.getBoundingClientRect();
+    const x = clientX - bounds.left;
+    const y = clientY - bounds.top;
+    for (const node of state.nodes) {
+      const r = G1408.getNodeRect(state, node);
+      if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) {
+        return node;
+      }
+    }
+    return null;
+  }
+
+  function togglePause() {
+    if (state.mode === 'PLAYING') {
+      state.mode = 'PAUSED';
+      G1408.pushLog(state, 'warn', 'Simulation paused.');
+    } else if (state.mode === 'PAUSED') {
+      state.mode = 'PLAYING';
+      G1408.pushLog(state, 'info', 'Simulation resumed.');
+    }
+  }
+
+  function handleReset() {
+    state = G1408.resetState(state);
+    lastLogSignature = '';
+  }
+
+  function bindEvents() {
+    window.addEventListener('resize', resizeCanvas);
+
+    btnStart.addEventListener('click', () => G1408.toggleBreaker(state));
+    btnBreaker.addEventListener('click', () => G1408.toggleBreaker(state));
+    btnTrimDown.addEventListener('click', () => G1408.adjustTrim(state, -5));
+    btnTrimUp.addEventListener('click', () => G1408.adjustTrim(state, 5));
+    btnCoolant.addEventListener('click', () => G1408.purgeCoolant(state));
+    btnPause.addEventListener('click', togglePause);
+    btnReset.addEventListener('click', handleReset);
+
+    canvas.addEventListener('mousemove', (e) => {
+      const hit = hitTestNode(e.clientX, e.clientY);
+      state.ui.hoveredNodeId = hit ? hit.id : null;
+    });
+
+    canvas.addEventListener('click', (e) => {
+      if (state.mode === 'BOOT') return;
+      const hit = hitTestNode(e.clientX, e.clientY);
+      if (hit) G1408.toggleNode(state, hit.id);
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space') {
+        e.preventDefault();
+        G1408.toggleBreaker(state);
+      } else if (e.key === 'q' || e.key === 'Q') {
+        G1408.adjustTrim(state, -5);
+      } else if (e.key === 'e' || e.key === 'E') {
+        G1408.adjustTrim(state, 5);
+      } else if (e.key === 'v' || e.key === 'V') {
+        G1408.purgeCoolant(state);
+      } else if (e.key === 'p' || e.key === 'P') {
+        togglePause();
+      } else if (e.key === 'r' || e.key === 'R') {
+        handleReset();
+      } else if (e.key >= '1' && e.key <= '5') {
+        const idx = Number(e.key) - 1;
+        if (state.nodes[idx]) G1408.toggleNode(state, state.nodes[idx].id);
+      }
+    });
+  }
+
+  function loop(nowMs) {
+    if (!state.time.lastFrameMs) state.time.lastFrameMs = nowMs;
+    const rawDt = Math.min(0.1, (nowMs - state.time.lastFrameMs) / 1000);
+    state.time.lastFrameMs = nowMs;
+
+    state.time.accumulator += rawDt;
+    while (state.time.accumulator >= state.time.fixedStep) {
+      G1408.stepSimulation(state, state.time.fixedStep);
+      state.time.accumulator -= state.time.fixedStep;
+    }
+
+    G1408.renderFrame(ctx, state);
+    syncHUD();
+    requestAnimationFrame(loop);
+  }
+
+  resizeCanvas();
+  bindEvents();
+  syncHUD();
+  requestAnimationFrame(loop);
+})();

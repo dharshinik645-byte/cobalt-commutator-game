@@ -1,0 +1,254 @@
+(() => {
+  const G1408 = (window.G1408 = window.G1408 || {});
+
+  function clamp(value, min, max) {
+    return Math.max(min, Math.min(max, value));
+  }
+
+  function spawnSparkBurst(state, count, intensity) {
+    const sparks = state.particles.sparks;
+    for (let i = 0; i < count; i++) {
+      if (sparks.length > 90) sparks.shift();
+      const angle = Math.random() * Math.PI * 2;
+      const speed = (60 + Math.random() * 190) * (0.6 + intensity * 0.8);
+      sparks.push({
+        x: Math.cos(angle) * 28,
+        y: Math.sin(angle) * 28,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - 30,
+        life: 0.2 + Math.random() * 0.45,
+        maxLife: 0.65,
+        color: Math.random() > 0.35 ? '#38bdf8' : '#f59e0b',
+      });
+    }
+  }
+
+  function tripBreaker(state, reason) {
+    if (!state.electrical.breakerClosed && state.mode === 'TRIPPED') return;
+    state.electrical.breakerClosed = false;
+    state.electrical.tripReason = reason;
+    state.mode = 'TRIPPED';
+    state.ui.flashAlpha = 0.85;
+    state.ui.shakeMagnitude = 12;
+    spawnSparkBurst(state, 28, 1.4);
+    G1408.pushLog(state, 'crit', `TRIP: ${reason}`);
+  }
+
+  function toggleBreaker(state) {
+    if (state.mode === 'BOOT') {
+      state.mode = 'PLAYING';
+      state.electrical.breakerClosed = true;
+      state.electrical.tripReason = '';
+      G1408.pushLog(state, 'info', 'Main breaker closed. Bus energized.');
+      return;
+    }
+
+    if (state.mode === 'TRIPPED') {
+      if (state.electrical.coreTempC > 92) {
+        G1408.pushLog(state, 'warn', 'Core too hot (>92°C) to re-close breaker. Purge coolant!');
+        return;
+      }
+      state.mode = 'PLAYING';
+      state.electrical.breakerClosed = true;
+      state.electrical.tripReason = '';
+      state.electrical.arcRisk = Math.min(state.electrical.arcRisk, 0.35);
+      G1408.pushLog(state, 'info', 'Breaker re-closed after fault clear.');
+      return;
+    }
+
+    state.electrical.breakerClosed = !state.electrical.breakerClosed;
+    G1408.pushLog(
+      state,
+      state.electrical.breakerClosed ? 'info' : 'warn',
+      state.electrical.breakerClosed ? 'Main breaker closed.' : 'Main breaker opened manually.'
+    );
+  }
+
+  function toggleNode(state, nodeId) {
+    const node = state.nodes.find((n) => n.id === nodeId);
+    if (!node) return;
+    node.enabled = !node.enabled;
+    node.status = node.enabled ? (state.electrical.breakerClosed ? 'NOMINAL' : 'ARMED') : 'OFFLINE';
+    G1408.pushLog(
+      state,
+      'info',
+      `${node.name} ${node.enabled ? 'ONLINE' : 'ISOLATED'}.`
+    );
+  }
+
+  function adjustTrim(state, deltaV) {
+    const next = clamp(state.electrical.voltageTrim + deltaV, -40, 40);
+    if (next !== state.electrical.voltageTrim) {
+      state.electrical.voltageTrim = next;
+      G1408.pushLog(state, 'info', `Voltage trim set to ${next >= 0 ? '+' : ''}${next} V.`);
+    }
+  }
+
+  function purgeCoolant(state) {
+    if (state.electrical.coolantCooldown > 0) {
+      G1408.pushLog(state, 'warn', `Coolant recharging (${state.electrical.coolantCooldown.toFixed(1)}s).`);
+      return;
+    }
+    state.electrical.coreTempC = Math.max(state.environment.ambientTempC, state.electrical.coreTempC - 16);
+    state.electrical.arcRisk = Math.max(0, state.electrical.arcRisk - 0.18);
+    state.electrical.coolantCooldown = 6.0;
+    state.ui.flashAlpha = 0.25;
+    G1408.pushLog(state, 'info', 'Cryo-coolant purge vented commutator housing.');
+  }
+
+  function updateParticles(state, dt) {
+    const dust = state.particles.dust;
+    for (let i = 0; i < dust.length; i++) {
+      const p = dust[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      if (p.x < 0) p.x += 1;
+      if (p.x > 1) p.x -= 1;
+      if (p.y > 1) p.y -= 1;
+    }
+
+    const sparks = state.particles.sparks;
+    for (let i = sparks.length - 1; i >= 0; i--) {
+      const s = sparks[i];
+      s.life -= dt;
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      s.vy += 320 * dt;
+      if (s.life <= 0) {
+        sparks.splice(i, 1);
+      }
+    }
+  }
+
+  function stepSimulation(state, dt) {
+    state.ui.flashAlpha = Math.max(0, state.ui.flashAlpha - dt * 2.1);
+    state.ui.shakeMagnitude = Math.max(0, state.ui.shakeMagnitude - dt * 24);
+    updateParticles(state, dt);
+
+    if (state.mode === 'PAUSED' || state.mode === 'BOOT') {
+      // Gentle idle animation during boot screen.
+      if (state.mode === 'BOOT') {
+        state.electrical.rotorAngleRad += dt * 1.4;
+      }
+      return;
+    }
+
+    state.time.simTime += dt;
+    const el = state.electrical;
+    const env = state.environment;
+
+    if (el.coolantCooldown > 0) {
+      el.coolantCooldown = Math.max(0, el.coolantCooldown - dt);
+    }
+
+    // Slow seismic drift typical of -1,408m deep crust
+    env.seismicPhase += dt * 0.42;
+    env.seismicActivity = 0.14 + 0.12 * Math.sin(env.seismicPhase) + 0.06 * Math.sin(env.seismicPhase * 2.7);
+    const seismicSpike = Math.sin(env.seismicPhase * 3.1) > 0.94 ? 0.25 : 0;
+
+    let totalLoad = 0;
+    let netHeatRate = 0;
+    for (const node of state.nodes) {
+      if (node.enabled) {
+        const fluctuation = 1 + Math.sin(state.time.simTime * 1.8 + node.baseLoadKW) * 0.06 + seismicSpike * 0.22;
+        node.loadKW = node.baseLoadKW * fluctuation;
+        totalLoad += node.loadKW;
+        netHeatRate += node.heatFactor;
+      } else {
+        node.loadKW = 0;
+      }
+    }
+
+    el.totalLoadKW = el.breakerClosed ? totalLoad : 0;
+    const loadRatio = el.totalLoadKW / el.generatorCapKW;
+
+    if (el.breakerClosed) {
+      // Hard-difficulty voltage sag + seismic ripple
+      const sag = Math.pow(Math.max(0, loadRatio), 1.4) * 58;
+      const ripple = Math.sin(state.time.simTime * 7.5) * (2.2 + env.seismicActivity * 14);
+      const targetV = el.nominalVoltage + el.voltageTrim - sag + ripple;
+      el.busVoltage += (targetV - el.busVoltage) * Math.min(1, dt * 6.5);
+
+      // Frequency drops under heavy load, surges under light load
+      const targetFreq = el.nominalFreqHz + (0.65 - loadRatio) * 3.4 + (el.voltageTrim * 0.025) - seismicSpike * 1.8;
+      el.frequencyHz += (targetFreq - el.frequencyHz) * Math.min(1, dt * 4.5);
+
+      // Commutator rotor RPM tracks frequency
+      const targetRpm = (el.frequencyHz / el.nominalFreqHz) * el.targetRpm;
+      el.commutatorRpm += (targetRpm - el.commutatorRpm) * Math.min(1, dt * 3.2);
+      el.rotorAngleRad += (el.commutatorRpm / 60) * Math.PI * 2 * dt * 0.14;
+      el.phaseAngleRad += el.frequencyHz * Math.PI * 2 * dt;
+
+      // Thermal simulation
+      const ambientCooling = (el.coreTempC - env.ambientTempC) * 0.055;
+      const ohmicHeating = (Math.pow(loadRatio, 1.8) * 6.4) + Math.max(0, netHeatRate) * 1.15;
+      const activeCooling = netHeatRate < 0 ? Math.abs(netHeatRate) * 2.1 : 0;
+      el.coreTempC = Math.max(env.ambientTempC, el.coreTempC + (ohmicHeating - ambientCooling - activeCooling) * dt);
+
+      // Brush wear & arc risk
+      el.brushWear = clamp(el.brushWear + (0.002 + loadRatio * 0.008) * dt, 0, 1);
+      const voltageError = Math.abs(el.busVoltage - el.nominalVoltage) / 60;
+      const tempStress = clamp((el.coreTempC - 75) / 45, 0, 1);
+      const targetArc = clamp(voltageError * 0.45 + tempStress * 0.4 + el.brushWear * 0.25 + seismicSpike, 0, 1);
+      el.arcRisk += (targetArc - el.arcRisk) * Math.min(1, dt * 2.5);
+
+      if (Math.random() < (0.05 + el.arcRisk * 0.45)) {
+        spawnSparkBurst(state, 1 + Math.floor(el.arcRisk * 4), el.arcRisk);
+      }
+
+      // Update per-node status
+      for (const node of state.nodes) {
+        if (!node.enabled) {
+          node.status = 'OFFLINE';
+        } else if (loadRatio > 0.96 || el.coreTempC > 100) {
+          node.status = 'OVERLOAD';
+        } else if (loadRatio > 0.82 || el.arcRisk > 0.6) {
+          node.status = 'STRESSED';
+        } else {
+          node.status = 'NOMINAL';
+        }
+      }
+
+      el.stability = clamp(1 - (voltageError * 0.4 + Math.abs(el.frequencyHz - 60) / 4.5 + tempStress * 0.35), 0, 1);
+
+      // Hard-difficulty trip protections
+      if (el.coreTempC >= el.thermalLimitC) {
+        tripBreaker(state, `THERMAL RUNAWAY (${el.coreTempC.toFixed(1)}°C)`);
+      } else if (el.busVoltage < 405) {
+        tripBreaker(state, `UNDERVOLTAGE (${el.busVoltage.toFixed(1)}V)`);
+      } else if (el.busVoltage > 542) {
+        tripBreaker(state, `OVERVOLTAGE (${el.busVoltage.toFixed(1)}V)`);
+      } else if (el.frequencyHz < 56.2 || el.frequencyHz > 63.8) {
+        tripBreaker(state, `FREQ DRIFT (${el.frequencyHz.toFixed(2)}Hz)`);
+      } else if (el.arcRisk > 0.94 && Math.random() < dt * 1.4) {
+        tripBreaker(state, 'COMMUTATOR ARC FLASHOVER');
+      }
+    } else {
+      // Powered down coasting
+      el.busVoltage += (0 - el.busVoltage) * Math.min(1, dt * 4.5);
+      el.frequencyHz += (0 - el.frequencyHz) * Math.min(1, dt * 3.0);
+      el.commutatorRpm += (0 - el.commutatorRpm) * Math.min(1, dt * 1.8);
+      el.rotorAngleRad += (el.commutatorRpm / 60) * Math.PI * 2 * dt * 0.14;
+      el.coreTempC = Math.max(env.ambientTempC, el.coreTempC - ((el.coreTempC - env.ambientTempC) * 0.12 + 0.8) * dt);
+      el.arcRisk = Math.max(0, el.arcRisk - dt * 0.35);
+      el.stability = 0;
+
+      for (const node of state.nodes) {
+        node.status = node.enabled ? 'NO POWER' : 'OFFLINE';
+      }
+    }
+
+    // Write waveform sample for canvas oscilloscope
+    const amp = el.breakerClosed ? el.busVoltage / el.nominalVoltage : 0.02;
+    const harmonic = el.arcRisk * 0.28 * Math.sin(el.phaseAngleRad * 3.0);
+    const sample = Math.sin(el.phaseAngleRad * 0.25) * amp + harmonic;
+    state.scope.samples[state.scope.writeIndex] = sample;
+    state.scope.writeIndex = (state.scope.writeIndex + 1) % state.scope.samples.length;
+  }
+
+  G1408.stepSimulation = stepSimulation;
+  G1408.toggleBreaker = toggleBreaker;
+  G1408.toggleNode = toggleNode;
+  G1408.adjustTrim = adjustTrim;
+  G1408.purgeCoolant = purgeCoolant;
+})();
