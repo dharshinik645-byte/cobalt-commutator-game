@@ -8,6 +8,7 @@
   const btnStart = document.getElementById('btn-start');
   const btnBreaker = document.getElementById('btn-breaker');
   const btnFlip = document.getElementById('btn-flip');
+  const btnConnect = document.getElementById('btn-connect');
   const btnTrimDown = document.getElementById('btn-trim-down');
   const btnTrimUp = document.getElementById('btn-trim-up');
   const btnCoolant = document.getElementById('btn-coolant');
@@ -89,7 +90,10 @@
     btnBreaker.classList.toggle('hazard', state.mode === 'TRIPPED');
     btnFlip.textContent = `BRUSH: POS ${el.brushPosition} [F]`;
     btnFlip.classList.toggle('active', el.breakerClosed && el.commutationSynced);
-    btnFlip.classList.toggle('hazard', el.breakerClosed && !el.commutationSynced);
+    btnFlip.classList.toggle('hazard', el.breakerClosed && el.brushesConnected && !el.commutationSynced);
+    btnConnect.textContent = `CONTACTS: ${el.brushesConnected ? 'CONN' : 'DISC'} [C]`;
+    btnConnect.classList.toggle('active', el.brushesConnected);
+    btnConnect.classList.toggle('hazard', !el.brushesConnected);
     btnCoolant.textContent =
       el.coolantCooldown > 0
         ? `COOLANT (${el.coolantCooldown.toFixed(1)}s)`
@@ -147,6 +151,7 @@
     btnStart.addEventListener('click', () => G1408.toggleBreaker(state));
     btnBreaker.addEventListener('click', () => G1408.toggleBreaker(state));
     btnFlip.addEventListener('click', () => G1408.flipBrushes(state));
+    btnConnect.addEventListener('click', () => G1408.toggleBrushesConnected(state));
     btnTrimDown.addEventListener('click', () => G1408.adjustTrim(state, -5));
     btnTrimUp.addEventListener('click', () => G1408.adjustTrim(state, 5));
     btnCoolant.addEventListener('click', () => G1408.purgeCoolant(state));
@@ -172,8 +177,16 @@
       const ly = (e.clientY - bounds.top - vp.offsetY) / vp.scale;
       const cx = vp.logicalWidth * 0.5;
       const cy = vp.logicalHeight * 0.48;
-      const radius = Math.min(vp.logicalWidth, vp.logicalHeight) * 0.145 + 34;
-      if (Math.hypot(lx - cx, ly - cy) <= radius) {
+      const baseR = Math.min(vp.logicalWidth, vp.logicalHeight) * 0.145;
+      // Clicking left or right brush contact rails toggles connected/disconnected
+      const inBrushY = Math.abs(ly - cy) <= 44;
+      const inLeftBrushX = lx >= cx - baseR - 58 && lx <= cx - baseR + 2;
+      const inRightBrushX = lx >= cx + baseR - 2 && lx <= cx + baseR + 58;
+      if (inBrushY && (inLeftBrushX || inRightBrushX)) {
+        G1408.toggleBrushesConnected(state);
+        return;
+      }
+      if (Math.hypot(lx - cx, ly - cy) <= baseR + 10) {
         G1408.flipBrushes(state);
       }
     });
@@ -184,6 +197,8 @@
         G1408.toggleBreaker(state);
       } else if (e.key === 'f' || e.key === 'F' || e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
         G1408.flipBrushes(state);
+      } else if (e.key === 'c' || e.key === 'C' || e.code === 'ArrowUp' || e.code === 'ArrowDown') {
+        G1408.toggleBrushesConnected(state);
       } else if (e.key === 'q' || e.key === 'Q') {
         G1408.adjustTrim(state, -5);
       } else if (e.key === 'e' || e.key === 'E') {

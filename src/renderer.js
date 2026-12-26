@@ -518,8 +518,12 @@
     ctx.restore();
 
     // Player-controlled sliding brush contacts (Position A = upper, Position B = lower)
+    // Connected: seated flush against rotor ring; Disconnected: retracted outward with clear gap
     const brushOffsetY = el.brushPosition === 'A' ? -22 : 22;
-    const brushColor = !el.breakerClosed
+    const retractX = el.brushesConnected ? 0 : 18;
+    const brushColor = !el.brushesConnected
+      ? '#475569'
+      : !el.breakerClosed
       ? '#94a3b8'
       : el.commutationSynced
       ? '#22c55e'
@@ -527,30 +531,43 @@
 
     // Guide rails for brush arms
     ctx.fillStyle = '#1e293b';
-    ctx.fillRect(-radius - 26, -34, 6, 68);
-    ctx.fillRect(radius + 20, -34, 6, 68);
+    ctx.fillRect(-radius - 44, -34, 24, 6);
+    ctx.fillRect(-radius - 44, 28, 24, 6);
+    ctx.fillRect(radius + 20, -34, 24, 6);
+    ctx.fillRect(radius + 20, 28, 24, 6);
 
     // Position A / B rail ticks
     ctx.fillStyle = el.brushPosition === 'A' ? '#38bdf8' : '#475569';
     ctx.font = 'bold 9px ui-monospace, Consolas, monospace';
     ctx.textAlign = 'right';
-    ctx.fillText('A', -radius - 30, -19);
+    ctx.fillText('A', -radius - 48, -19);
     ctx.fillStyle = el.brushPosition === 'B' ? '#38bdf8' : '#475569';
-    ctx.fillText('B', -radius - 30, 25);
+    ctx.fillText('B', -radius - 48, 25);
 
     ctx.textAlign = 'left';
     ctx.fillStyle = el.brushPosition === 'A' ? '#38bdf8' : '#475569';
-    ctx.fillText('A', radius + 30, -19);
+    ctx.fillText('A', radius + 48, -19);
     ctx.fillStyle = el.brushPosition === 'B' ? '#38bdf8' : '#475569';
-    ctx.fillText('B', radius + 30, 25);
+    ctx.fillText('B', radius + 48, 25);
 
-    // Active brush blocks
+    // Active brush blocks (shift outward when disconnected)
     ctx.fillStyle = brushColor;
-    ctx.shadowColor = brushColor;
-    ctx.shadowBlur = el.breakerClosed ? 8 : 0;
-    ctx.fillRect(-radius - 22, brushOffsetY - 8, 18, 16);
-    ctx.fillRect(radius + 4, brushOffsetY - 8, 18, 16);
+    ctx.strokeStyle = el.brushesConnected ? '#e2e8f0' : '#ef4444';
+    ctx.lineWidth = el.brushesConnected ? 1 : 1.5;
+    ctx.shadowColor = el.brushesConnected ? brushColor : 'transparent';
+    ctx.shadowBlur = el.brushesConnected && el.breakerClosed ? 10 : 0;
+    ctx.fillRect(-radius - 22 - retractX, brushOffsetY - 8, 18, 16);
+    ctx.strokeRect(-radius - 22 - retractX, brushOffsetY - 8, 18, 16);
+    ctx.fillRect(radius + 4 + retractX, brushOffsetY - 8, 18, 16);
+    ctx.strokeRect(radius + 4 + retractX, brushOffsetY - 8, 18, 16);
     ctx.shadowBlur = 0;
+
+    // Contact state indicator text beneath left brush rail
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 8px ui-monospace, Consolas, monospace';
+    ctx.fillStyle = el.brushesConnected ? '#22c55e' : '#ef4444';
+    ctx.fillText(el.brushesConnected ? 'CONN [C]' : 'DISC [C]', -radius - 32, 46);
+    ctx.fillText(el.brushesConnected ? 'CONN [C]' : 'DISC [C]', radius + 32, 46);
 
     // Core readout hub
     ctx.fillStyle = '#060b14';

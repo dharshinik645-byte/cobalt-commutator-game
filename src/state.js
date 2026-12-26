@@ -114,6 +114,7 @@
         commutatorRpm: 0,
         targetRpm: 1800,
         brushPosition: 'A', // 'A' | 'B' (player-controlled brush contact)
+        brushesConnected: true, // true = connected to ring, false = retracted/disconnected
         rotorPolarity: 'A', // 'A' | 'B' (flips every half-revolution)
         dcFlow: 1.0, // 0..1 rectified DC quality
         dcCurrentA: 0,

@@ -84,6 +84,25 @@
     }
   }
 
+  function toggleBrushesConnected(state) {
+    const el = state.electrical;
+    el.brushesConnected = !el.brushesConnected;
+    if (!el.brushesConnected) {
+      el.commutationSynced = false;
+      G1408.pushLog(state, 'warn', 'Brush contacts DISCONNECTED (retracted from ring).');
+    } else {
+      const matched = el.brushPosition === el.rotorPolarity;
+      if (el.breakerClosed) {
+        spawnSparkBurst(state, matched ? 4 : 12, matched ? 0.35 : 0.9);
+      }
+      G1408.pushLog(
+        state,
+        matched ? 'info' : 'warn',
+        `Brush contacts CONNECTED (${matched ? 'DC SYNC' : 'PHASE MISMATCH'}).`
+      );
+    }
+  }
+
   function flipBrushes(state) {
     const el = state.electrical;
     el.brushPosition = el.brushPosition === 'A' ? 'B' : 'A';
@@ -197,9 +216,12 @@
 
       const normAngle = ((el.rotorAngleRad % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
       el.rotorPolarity = normAngle < Math.PI ? 'A' : 'B';
-      el.commutationSynced = el.brushPosition === el.rotorPolarity;
+      el.commutationSynced = el.brushesConnected && el.brushPosition === el.rotorPolarity;
 
-      if (el.commutationSynced) {
+      if (!el.brushesConnected) {
+        el.syncStreakSec = 0;
+        el.dcFlow = clamp(el.dcFlow - dt * 1.4, 0, 1);
+      } else if (el.commutationSynced) {
         el.syncStreakSec += dt;
         el.dcFlow = clamp(el.dcFlow + dt * 0.85, 0, 1);
       } else {
@@ -207,25 +229,31 @@
         el.dcFlow = clamp(el.dcFlow - dt * 0.55, 0, 1);
       }
 
-      const rectifiedVoltageFactor = 0.42 + el.dcFlow * 0.58;
-      el.dcCurrentA = (el.totalLoadKW * 1000) / Math.max(120, el.busVoltage) * (el.commutationSynced ? 1 : -0.45);
+      const rectifiedVoltageFactor = el.brushesConnected ? (0.42 + el.dcFlow * 0.58) : 0.0;
+      el.dcCurrentA = el.brushesConnected
+        ? ((el.totalLoadKW * 1000) / Math.max(120, el.busVoltage)) * (el.commutationSynced ? 1 : -0.45)
+        : 0;
 
       // Thermal simulation
       const ambientCooling = (el.coreTempC - env.ambientTempC) * 0.055;
-      const mismatchHeat = el.commutationSynced ? 0 : 4.2;
-      const ohmicHeating = (Math.pow(loadRatio, 1.8) * 6.4) + Math.max(0, netHeatRate) * 1.15 + mismatchHeat;
+      const mismatchHeat = !el.brushesConnected ? -1.2 : el.commutationSynced ? 0 : 4.2;
+      const ohmicHeating = el.brushesConnected
+        ? (Math.pow(loadRatio, 1.8) * 6.4) + Math.max(0, netHeatRate) * 1.15 + mismatchHeat
+        : Math.max(0, netHeatRate) * 0.4;
       const activeCooling = netHeatRate < 0 ? Math.abs(netHeatRate) * 2.1 : 0;
       el.coreTempC = Math.max(env.ambientTempC, el.coreTempC + (ohmicHeating - ambientCooling - activeCooling) * dt);
 
       // Brush wear & arc risk
-      el.brushWear = clamp(el.brushWear + (0.002 + loadRatio * 0.008 + (el.commutationSynced ? 0 : 0.015)) * dt, 0, 1);
-      const voltageError = Math.abs(el.busVoltage * rectifiedVoltageFactor - el.nominalVoltage) / 60;
+      el.brushWear = el.brushesConnected
+        ? clamp(el.brushWear + (0.002 + loadRatio * 0.008 + (el.commutationSynced ? 0 : 0.015)) * dt, 0, 1)
+        : el.brushWear;
+      const voltageError = el.brushesConnected
+        ? Math.abs(el.busVoltage * rectifiedVoltageFactor - el.nominalVoltage) / 60
+        : 0;
       const tempStress = clamp((el.coreTempC - 75) / 45, 0, 1);
-      const targetArc = clamp(
-        voltageError * 0.35 + tempStress * 0.4 + el.brushWear * 0.25 + seismicSpike + (el.commutationSynced ? 0 : 0.38),
-        0,
-        1
-      );
+      const targetArc = el.brushesConnected
+        ? clamp(voltageError * 0.35 + tempStress * 0.4 + el.brushWear * 0.25 + seismicSpike + (el.commutationSynced ? 0 : 0.38), 0, 1)
+        : clamp(tempStress * 0.2, 0, 1);
       el.arcRisk += (targetArc - el.arcRisk) * Math.min(1, dt * 2.5);
 
       if (Math.random() < (0.05 + el.arcRisk * 0.45)) {
@@ -291,4 +319,5 @@
   G1408.adjustTrim = adjustTrim;
   G1408.purgeCoolant = purgeCoolant;
   G1408.flipBrushes = flipBrushes;
+  G1408.toggleBrushesConnected = toggleBrushesConnected;
 })();
