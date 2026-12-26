@@ -1,7 +1,43 @@
 (() => {
   const G1408 = (window.G1408 = window.G1408 || {});
 
-  function createInitialNodes() {
+  function createInitialNodes(level) {
+    if (level === 1) {
+      // Level 1: simple two-node introductory commutator layout
+      return [
+        {
+          id: 'drill',
+          key: '1',
+          name: 'COBALT DRILL',
+          nx: 0.2,
+          ny: 0.48,
+          enabled: true,
+          loadKW: 180,
+          baseLoadKW: 180,
+          priority: 'PRODUCTION',
+          status: 'NOMINAL',
+          heatFactor: 0.9,
+          voltageV: 0,
+          currentA: 0,
+        },
+        {
+          id: 'vent',
+          key: '2',
+          name: 'SHAFT VENT',
+          nx: 0.8,
+          ny: 0.48,
+          enabled: true,
+          loadKW: 120,
+          baseLoadKW: 120,
+          priority: 'AIR',
+          status: 'NOMINAL',
+          heatFactor: 0.5,
+          voltageV: 0,
+          currentA: 0,
+        },
+      ];
+    }
+
     return [
       {
         id: 'drill',
@@ -100,8 +136,10 @@
         depthMeters: 1408,
         ambientTempC: 39.5,
         humidity: 0.82,
-        seismicActivity: 0.12,
+        seismicActivity: 0,
         seismicPhase: 0,
+        magneticTremorsEnabled: false, // Level 1: disabled
+        empInterferenceEnabled: false, // Level 1: disabled
       },
       electrical: {
         breakerClosed: false,
@@ -151,10 +189,10 @@
           alpha: 0.12 + (i % 5) * 0.04,
         })),
       },
-      nodes: createInitialNodes(),
+      nodes: createInitialNodes(1),
       faultLog: [
-        { t: 0, level: 'info', text: 'G1408 deep-crust bus initialized at -1,408m.' },
-        { t: 0, level: 'warn', text: 'HARD SIM active: tight V/Hz/thermal trip limits.' },
+        { t: 0, level: 'info', text: 'LVL 01: Two-node cobalt commutator ready at -1,408m.' },
+        { t: 0, level: 'info', text: 'Magnetic ore tremors & EMP interference: OFF.' },
       ],
       ui: {
         hoveredNodeId: null,

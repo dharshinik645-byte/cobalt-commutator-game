@@ -175,10 +175,16 @@
       el.coolantCooldown = Math.max(0, el.coolantCooldown - dt);
     }
 
-    // Slow seismic drift typical of -1,408m deep crust
-    env.seismicPhase += dt * 0.42;
-    env.seismicActivity = 0.14 + 0.12 * Math.sin(env.seismicPhase) + 0.06 * Math.sin(env.seismicPhase * 2.7);
-    const seismicSpike = Math.sin(env.seismicPhase * 3.1) > 0.94 ? 0.25 : 0;
+    // Level 1 disables magnetic ore tremors and EMP interference
+    let seismicSpike = 0;
+    if (env.magneticTremorsEnabled) {
+      env.seismicPhase += dt * 0.42;
+      env.seismicActivity = 0.14 + 0.12 * Math.sin(env.seismicPhase) + 0.06 * Math.sin(env.seismicPhase * 2.7);
+      seismicSpike = Math.sin(env.seismicPhase * 3.1) > 0.94 ? 0.25 : 0;
+    } else {
+      env.seismicActivity = 0;
+      seismicSpike = 0;
+    }
 
     let totalLoad = 0;
     let netHeatRate = 0;
