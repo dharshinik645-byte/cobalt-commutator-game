@@ -306,10 +306,25 @@
   }
 
   function renderFrame(ctx, state) {
-    const w = state.viewport.width;
-    const h = state.viewport.height;
+    const vp = state.viewport;
+    const w = vp.logicalWidth;
+    const h = vp.logicalHeight;
 
+    // Clear full viewport (letterbox area)
     ctx.save();
+    ctx.setTransform(vp.dpr, 0, 0, vp.dpr, 0, 0);
+    ctx.fillStyle = '#03050a';
+    ctx.fillRect(0, 0, vp.displayWidth, vp.displayHeight);
+
+    // Apply uniform aspect-preserving scale + centering
+    ctx.translate(vp.offsetX, vp.offsetY);
+    ctx.scale(vp.scale, vp.scale);
+
+    // Clip to logical game bounds
+    ctx.beginPath();
+    ctx.rect(0, 0, w, h);
+    ctx.clip();
+
     if (state.ui.shakeMagnitude > 0.2) {
       const dx = (Math.random() - 0.5) * state.ui.shakeMagnitude;
       const dy = (Math.random() - 0.5) * state.ui.shakeMagnitude;
@@ -345,6 +360,11 @@
       ctx.fillStyle = `rgba(224, 242, 254, ${state.ui.flashAlpha * 0.5})`;
       ctx.fillRect(0, 0, w, h);
     }
+
+    // Subtle frame border around logical playfield
+    ctx.strokeStyle = 'rgba(30, 47, 74, 0.65)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(1, 1, w - 2, h - 2);
 
     ctx.restore();
   }

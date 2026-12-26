@@ -28,12 +28,22 @@
   function resizeCanvas() {
     const rect = canvas.getBoundingClientRect();
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    state.viewport.width = Math.max(320, rect.width);
-    state.viewport.height = Math.max(240, rect.height);
-    state.viewport.dpr = dpr;
+    const displayW = Math.max(1, rect.width);
+    const displayH = Math.max(1, rect.height);
+    const vp = state.viewport;
 
-    canvas.width = Math.round(state.viewport.width * dpr);
-    canvas.height = Math.round(state.viewport.height * dpr);
+    const scale = Math.min(displayW / vp.logicalWidth, displayH / vp.logicalHeight);
+    vp.displayWidth = displayW;
+    vp.displayHeight = displayH;
+    vp.width = vp.logicalWidth;
+    vp.height = vp.logicalHeight;
+    vp.scale = scale;
+    vp.offsetX = (displayW - vp.logicalWidth * scale) * 0.5;
+    vp.offsetY = (displayH - vp.logicalHeight * scale) * 0.5;
+    vp.dpr = dpr;
+
+    canvas.width = Math.round(displayW * dpr);
+    canvas.height = Math.round(displayH * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
@@ -99,8 +109,10 @@
 
   function hitTestNode(clientX, clientY) {
     const bounds = canvas.getBoundingClientRect();
-    const x = clientX - bounds.left;
-    const y = clientY - bounds.top;
+    const vp = state.viewport;
+    const x = (clientX - bounds.left - vp.offsetX) / vp.scale;
+    const y = (clientY - bounds.top - vp.offsetY) / vp.scale;
+    if (x < 0 || x > vp.logicalWidth || y < 0 || y > vp.logicalHeight) return null;
     for (const node of state.nodes) {
       const r = G1408.getNodeRect(state, node);
       if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) {

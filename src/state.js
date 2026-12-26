@@ -84,8 +84,15 @@
         lastFrameMs: 0,
       },
       viewport: {
+        logicalWidth: 1280,
+        logicalHeight: 720,
         width: 1280,
         height: 720,
+        displayWidth: 1280,
+        displayHeight: 720,
+        scale: 1,
+        offsetX: 0,
+        offsetY: 0,
         dpr: 1,
       },
       environment: {
