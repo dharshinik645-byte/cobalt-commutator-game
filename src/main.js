@@ -155,13 +155,31 @@
     lastLogSignature = '';
   }
 
+  function flipSelectedSwitch() {
+    const idx = state.ui.selectedSwitchIndex;
+    if (idx === 0) {
+      G1408.flipBrushes(state);
+    } else if (idx === 1) {
+      G1408.toggleBrushesConnected(state);
+    } else {
+      const node = state.nodes[idx - 2];
+      if (node) G1408.toggleNode(state, node.id);
+    }
+  }
+
   function bindEvents() {
     window.addEventListener('resize', resizeCanvas);
 
     btnStart.addEventListener('click', () => G1408.toggleBreaker(state));
     btnBreaker.addEventListener('click', () => G1408.toggleBreaker(state));
-    btnFlip.addEventListener('click', () => G1408.flipBrushes(state));
-    btnConnect.addEventListener('click', () => G1408.toggleBrushesConnected(state));
+    btnFlip.addEventListener('click', () => {
+      state.ui.selectedSwitchIndex = 0;
+      G1408.flipBrushes(state);
+    });
+    btnConnect.addEventListener('click', () => {
+      state.ui.selectedSwitchIndex = 1;
+      G1408.toggleBrushesConnected(state);
+    });
     btnTrimDown.addEventListener('click', () => G1408.adjustTrim(state, -5));
     btnTrimUp.addEventListener('click', () => G1408.adjustTrim(state, 5));
     btnCoolant.addEventListener('click', () => G1408.purgeCoolant(state));
@@ -177,10 +195,12 @@
       if (state.mode === 'BOOT') return;
       const hit = hitTestNode(e.clientX, e.clientY);
       if (hit) {
+        const nodeIdx = state.nodes.findIndex((n) => n.id === hit.id);
+        if (nodeIdx >= 0) state.ui.selectedSwitchIndex = nodeIdx + 2;
         G1408.toggleNode(state, hit.id);
         return;
       }
-      // Check click on central cobalt commutator to flip brush contacts
+      // Check click on central cobalt commutator or brush contacts
       const bounds = canvas.getBoundingClientRect();
       const vp = state.viewport;
       const lx = (e.clientX - bounds.left - vp.offsetX) / vp.scale;
@@ -188,26 +208,56 @@
       const cx = vp.logicalWidth * 0.5;
       const cy = vp.logicalHeight * 0.48;
       const baseR = Math.min(vp.logicalWidth, vp.logicalHeight) * 0.145;
-      // Clicking left or right brush contact rails toggles connected/disconnected
       const inBrushY = Math.abs(ly - cy) <= 44;
       const inLeftBrushX = lx >= cx - baseR - 58 && lx <= cx - baseR + 2;
       const inRightBrushX = lx >= cx + baseR - 2 && lx <= cx + baseR + 58;
       if (inBrushY && (inLeftBrushX || inRightBrushX)) {
+        state.ui.selectedSwitchIndex = 1;
         G1408.toggleBrushesConnected(state);
         return;
       }
       if (Math.hypot(lx - cx, ly - cy) <= baseR + 10) {
+        state.ui.selectedSwitchIndex = 0;
         G1408.flipBrushes(state);
+        return;
       }
+      // Fallback: clicking empty canvas flips the currently selected switch
+      flipSelectedSwitch();
     });
 
+    const totalSwitches = () => 2 + state.nodes.length;
+
     window.addEventListener('keydown', (e) => {
-      if (e.code === 'Space') {
+      if (e.code === 'Enter') {
         e.preventDefault();
-        G1408.toggleBreaker(state);
-      } else if (e.key === 'f' || e.key === 'F' || e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
+        if (state.mode === 'BOOT' || state.mode === 'TRIPPED') {
+          G1408.toggleBreaker(state);
+        } else if (state.mode === 'PAUSED') {
+          togglePause();
+        } else {
+          flipSelectedSwitch();
+        }
+      } else if (e.code === 'Escape') {
+        e.preventDefault();
+        togglePause();
+      } else if (e.code === 'Space') {
+        e.preventDefault();
+        if (state.mode === 'BOOT') {
+          G1408.toggleBreaker(state);
+        } else {
+          flipSelectedSwitch();
+        }
+      } else if (e.code === 'ArrowRight' || e.code === 'ArrowDown') {
+        e.preventDefault();
+        state.ui.selectedSwitchIndex = (state.ui.selectedSwitchIndex + 1) % totalSwitches();
+      } else if (e.code === 'ArrowLeft' || e.code === 'ArrowUp') {
+        e.preventDefault();
+        state.ui.selectedSwitchIndex = (state.ui.selectedSwitchIndex - 1 + totalSwitches()) % totalSwitches();
+      } else if (e.key === 'f' || e.key === 'F') {
+        state.ui.selectedSwitchIndex = 0;
         G1408.flipBrushes(state);
-      } else if (e.key === 'c' || e.key === 'C' || e.code === 'ArrowUp' || e.code === 'ArrowDown') {
+      } else if (e.key === 'c' || e.key === 'C') {
+        state.ui.selectedSwitchIndex = 1;
         G1408.toggleBrushesConnected(state);
       } else if (e.key === 'q' || e.key === 'Q') {
         G1408.adjustTrim(state, -5);
@@ -221,7 +271,10 @@
         handleReset();
       } else if (e.key >= '1' && e.key <= '5') {
         const idx = Number(e.key) - 1;
-        if (state.nodes[idx]) G1408.toggleNode(state, state.nodes[idx].id);
+        if (state.nodes[idx]) {
+          state.ui.selectedSwitchIndex = idx + 2;
+          G1408.toggleNode(state, state.nodes[idx].id);
+        }
       }
     });
   }

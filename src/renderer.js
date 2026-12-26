@@ -626,6 +626,24 @@
     ctx.fillText(el.brushesConnected ? 'CONN [C]' : 'DISC [C]', -radius - 32, 46);
     ctx.fillText(el.brushesConnected ? 'CONN [C]' : 'DISC [C]', radius + 32, 46);
 
+    // Visual selection bracket for keyboard navigation (selectedSwitchIndex 0 = rotor polarity, 1 = brush contacts)
+    const selIdx = state.ui.selectedSwitchIndex;
+    const pulse = 0.65 + 0.35 * Math.sin((state.time.simTime || 0) * 6);
+    if (selIdx === 0) {
+      ctx.strokeStyle = `rgba(56, 189, 248, ${pulse})`;
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([8, 6]);
+      ctx.beginPath();
+      ctx.arc(0, 0, radius + 24, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    } else if (selIdx === 1) {
+      ctx.strokeStyle = `rgba(56, 189, 248, ${pulse})`;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(-radius - 50, -40, 44, 80);
+      ctx.strokeRect(radius + 6, -40, 44, 80);
+    }
+
     // Core readout hub
     ctx.fillStyle = '#060b14';
     ctx.strokeStyle = !el.breakerClosed ? '#334155' : el.commutationSynced ? '#38bdf8' : '#f59e0b';
@@ -674,17 +692,25 @@
   }
 
   function drawNodes(ctx, state) {
-    for (const node of state.nodes) {
+    for (let i = 0; i < state.nodes.length; i++) {
+      const node = state.nodes[i];
       const r = getNodeRect(state, node);
       const isHovered = state.ui.hoveredNodeId === node.id;
+      const isSelected = state.ui.selectedSwitchIndex === i + 2;
       const accent = node.enabled && state.electrical.breakerClosed ? statusColor(node.status) : '#334155';
 
       ctx.save();
-      ctx.fillStyle = isHovered ? '#101d35' : '#091120';
-      ctx.strokeStyle = isHovered ? '#38bdf8' : accent;
-      ctx.lineWidth = isHovered ? 2 : 1.5;
+      ctx.fillStyle = isHovered || isSelected ? '#101d35' : '#091120';
+      ctx.strokeStyle = isSelected ? '#38bdf8' : isHovered ? '#38bdf8' : accent;
+      ctx.lineWidth = isSelected ? 2.5 : isHovered ? 2 : 1.5;
       ctx.fillRect(r.x, r.y, r.w, r.h);
       ctx.strokeRect(r.x, r.y, r.w, r.h);
+
+      if (isSelected) {
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.75)';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(r.x - 4, r.y - 4, r.w + 8, r.h + 8);
+      }
 
       // Keybind badge
       ctx.fillStyle = 'rgba(56, 189, 248, 0.14)';

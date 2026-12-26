@@ -157,6 +157,7 @@
       ],
       ui: {
         hoveredNodeId: null,
+        selectedSwitchIndex: 0, // 0: brush-pos, 1: brush-conn, 2..6: nodes
         flashAlpha: 0,
         shakeMagnitude: 0,
       },
