@@ -238,7 +238,8 @@
       }
 
       const rectifiedVoltageFactor = el.brushesConnected ? (0.42 + el.dcFlow * 0.58) : 0.0;
-      el.dcCurrentA = el.brushesConnected
+      el.circuitComplete = el.breakerClosed && el.brushesConnected && el.dcFlow > 0.08;
+      el.dcCurrentA = el.circuitComplete
         ? ((el.totalLoadKW * 1000) / Math.max(120, el.busVoltage)) * (el.commutationSynced ? 1 : -0.45)
         : 0;
 
@@ -268,16 +269,26 @@
         spawnSparkBurst(state, 1 + Math.floor(el.arcRisk * 4), el.arcRisk);
       }
 
-      // Update per-node status
+      // Update per-node status, voltage, and current
       for (const node of state.nodes) {
         if (!node.enabled) {
           node.status = 'OFFLINE';
-        } else if (loadRatio > 0.96 || el.coreTempC > 100) {
-          node.status = 'OVERLOAD';
-        } else if (loadRatio > 0.82 || el.arcRisk > 0.6) {
-          node.status = 'STRESSED';
+          node.voltageV = 0;
+          node.currentA = 0;
+        } else if (!el.circuitComplete) {
+          node.status = 'OPEN CKT';
+          node.voltageV = 0;
+          node.currentA = 0;
         } else {
-          node.status = 'NOMINAL';
+          node.voltageV = Math.max(0, el.busVoltage * rectifiedVoltageFactor);
+          node.currentA = (node.loadKW * 1000) / Math.max(120, node.voltageV);
+          if (loadRatio > 0.96 || el.coreTempC > 100) {
+            node.status = 'OVERLOAD';
+          } else if (loadRatio > 0.82 || el.arcRisk > 0.6) {
+            node.status = 'STRESSED';
+          } else {
+            node.status = 'NOMINAL';
+          }
         }
       }
 
@@ -297,6 +308,8 @@
       }
     } else {
       // Powered down coasting
+      el.breakerClosed = false;
+      el.circuitComplete = false;
       el.busVoltage += (0 - el.busVoltage) * Math.min(1, dt * 4.5);
       el.frequencyHz += (0 - el.frequencyHz) * Math.min(1, dt * 3.0);
       el.commutatorRpm += (0 - el.commutatorRpm) * Math.min(1, dt * 1.8);

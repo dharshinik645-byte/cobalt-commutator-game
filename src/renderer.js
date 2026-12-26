@@ -398,15 +398,31 @@
   }
 
   function drawConduits(ctx, state, cx, cy) {
-    const energized = state.electrical.breakerClosed;
+    const energized = state.electrical.circuitComplete;
     for (const node of state.nodes) {
       const rect = getNodeRect(state, node);
       const midX = (cx + rect.cx) * 0.5;
-      const color = node.enabled && energized ? statusColor(node.status) : '#1f2c44';
+      const active = node.enabled && energized;
+      const color = active ? statusColor(node.status) : '#1f2c44';
 
       ctx.save();
+      // Glowing wire outer aura when active
+      if (active) {
+        ctx.strokeStyle = color;
+        ctx.globalAlpha = 0.28;
+        ctx.lineWidth = 9;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(midX, cy);
+        ctx.lineTo(midX, rect.cy);
+        ctx.lineTo(rect.cx, rect.cy);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+
+      // Core wire path
       ctx.strokeStyle = color;
-      ctx.lineWidth = node.enabled && energized ? 3 : 2;
+      ctx.lineWidth = active ? 3 : 2;
       ctx.beginPath();
       ctx.moveTo(cx, cy);
       ctx.lineTo(midX, cy);
@@ -414,32 +430,51 @@
       ctx.lineTo(rect.cx, rect.cy);
       ctx.stroke();
 
-      // Animated current pulse along active conduit
-      if (node.enabled && energized) {
-        const t = (state.time.simTime * (0.9 + node.loadKW / 320)) % 1;
-        let px;
-        let py;
-        if (t < 0.35) {
-          const k = t / 0.35;
-          px = cx + (midX - cx) * k;
-          py = cy;
-        } else if (t < 0.65) {
-          const k = (t - 0.35) / 0.3;
-          px = midX;
-          py = cy + (rect.cy - cy) * k;
-        } else {
-          const k = (t - 0.65) / 0.35;
-          px = midX + (rect.cx - midX) * k;
-          py = rect.cy;
-        }
+      // Multiple animated electrical pulses along active conduit
+      if (active) {
+        const speed = 0.65 + node.loadKW / 280;
+        const pulseCount = 3;
+        for (let p = 0; p < pulseCount; p++) {
+          const t = (state.time.simTime * speed + p / pulseCount) % 1;
+          let px;
+          let py;
+          if (t < 0.35) {
+            const k = t / 0.35;
+            px = cx + (midX - cx) * k;
+            py = cy;
+          } else if (t < 0.65) {
+            const k = (t - 0.35) / 0.3;
+            px = midX;
+            py = cy + (rect.cy - cy) * k;
+          } else {
+            const k = (t - 0.65) / 0.35;
+            px = midX + (rect.cx - midX) * k;
+            py = rect.cy;
+          }
 
-        ctx.fillStyle = '#e0f2fe';
-        ctx.shadowColor = color;
-        ctx.shadowBlur = 10;
-        ctx.beginPath();
-        ctx.arc(px, py, 3.2, 0, Math.PI * 2);
-        ctx.fill();
+          ctx.fillStyle = '#e0f2fe';
+          ctx.shadowColor = color;
+          ctx.shadowBlur = 12;
+          ctx.beginPath();
+          ctx.arc(px, py, 3.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.shadowBlur = 0;
       }
+
+      // Inline voltage indicator pill near the conduit bend
+      const vx = midX;
+      const vy = rect.cy;
+      const vText = active ? `${Math.round(node.voltageV || state.electrical.busVoltage)}V` : '0V';
+      ctx.fillStyle = '#060c18';
+      ctx.strokeStyle = active ? color : '#334155';
+      ctx.lineWidth = 1;
+      ctx.fillRect(vx - 19, vy - 9, 38, 16);
+      ctx.strokeRect(vx - 19, vy - 9, 38, 16);
+      ctx.fillStyle = active ? '#e0f2fe' : '#64748b';
+      ctx.font = 'bold 9px ui-monospace, Consolas, monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(vText, vx, vy + 2);
       ctx.restore();
     }
   }

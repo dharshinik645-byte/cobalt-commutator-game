@@ -104,6 +104,7 @@
       },
       electrical: {
         breakerClosed: false,
+        circuitComplete: false, // true when breaker closed + brushes connected + DC flowing
         nominalVoltage: 480,
         voltageTrim: 0, // -40 to +40 V
         busVoltage: 0,
