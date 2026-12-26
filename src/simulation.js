@@ -87,6 +87,7 @@
   function toggleBrushesConnected(state) {
     const el = state.electrical;
     el.brushesConnected = !el.brushesConnected;
+    if (state.ui.tutorial) state.ui.tutorial.didToggleConnect = true;
     if (!el.brushesConnected) {
       el.commutationSynced = false;
       G1408.pushLog(state, 'warn', 'Brush contacts DISCONNECTED (retracted from ring).');
@@ -107,6 +108,7 @@
     const el = state.electrical;
     el.brushPosition = el.brushPosition === 'A' ? 'B' : 'A';
     el.lastFlipTime = state.time.simTime;
+    if (state.ui.tutorial) state.ui.tutorial.didFlip = true;
     const matched = el.brushPosition === el.rotorPolarity;
     if (el.breakerClosed) {
       spawnSparkBurst(state, matched ? 4 : 10, matched ? 0.35 : 0.85);
@@ -335,6 +337,26 @@
 
       for (const node of state.nodes) {
         node.status = node.enabled ? 'NO POWER' : 'OFFLINE';
+      }
+    }
+
+    // Contextual interactive tutorial progression
+    const tut = state.ui.tutorial;
+    if (tut && tut.step < 4) {
+      if (tut.step === 0 && el.breakerClosed) {
+        tut.step = 1;
+      } else if (tut.step === 1 && tut.didFlip) {
+        tut.step = 2;
+      } else if (tut.step === 2 && tut.didToggleConnect) {
+        tut.step = 3;
+      } else if (tut.step === 3) {
+        if (el.circuitComplete && el.commutationSynced) {
+          tut.syncHoldSec += dt;
+          if (tut.syncHoldSec >= 4.0) {
+            tut.step = 4;
+            G1408.pushLog(state, 'info', 'Tutorial complete. Maintain uninterrupted DC flow!');
+          }
+        }
       }
     }
 

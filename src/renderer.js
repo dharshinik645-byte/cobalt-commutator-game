@@ -779,6 +779,36 @@
     ctx.restore();
   }
 
+  function drawTutorialBanner(ctx, state, w) {
+    const tut = state.ui.tutorial;
+    if (!tut || tut.step >= 4 || state.mode === 'BOOT' || state.mode === 'TRIPPED') return;
+
+    const steps = [
+      'STEP 1/4: Press [SPACE] or [ENTER] to energize the main bus and spin the rotor.',
+      'STEP 2/4: Observe rotor polarity (A/B). Click the rotor or press [F] to flip brushes.',
+      'STEP 3/4: Toggle contact engagement: click the side rails or press [C] (CONN / DISC).',
+      `STEP 4/4: Keep brushes CONNECTED & matched to maintain DC flow (${Math.min(4, tut.syncHoldSec).toFixed(1)}s / 4.0s).`,
+    ];
+    const text = steps[tut.step] || '';
+    const bw = Math.min(720, w - 120);
+    const bh = 32;
+    const bx = (w - bw) * 0.5;
+    const by = 86;
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(6, 12, 24, 0.9)';
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.75)';
+    ctx.lineWidth = 1.5;
+    ctx.fillRect(bx, by, bw, bh);
+    ctx.strokeRect(bx, by, bw, bh);
+
+    ctx.fillStyle = '#e0f2fe';
+    ctx.font = 'bold 11px ui-monospace, Consolas, monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(text, w * 0.5, by + 20);
+    ctx.restore();
+  }
+
   function renderFrame(ctx, state) {
     const vp = state.viewport;
     const w = vp.logicalWidth;
@@ -814,6 +844,7 @@
     drawCommutator(ctx, state, cx, cy);
     drawNodes(ctx, state);
     drawOscilloscope(ctx, state, w, h);
+    drawTutorialBanner(ctx, state, w);
 
     if (state.mode === 'TRIPPED') {
       ctx.fillStyle = 'rgba(239, 68, 68, 0.14)';
