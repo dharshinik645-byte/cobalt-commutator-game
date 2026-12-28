@@ -321,9 +321,9 @@
       // Commutator rotor RPM tracks frequency
       const targetRpm = (el.frequencyHz / el.nominalFreqHz) * el.targetRpm;
       el.commutatorRpm += (targetRpm - el.commutatorRpm) * Math.min(1, dt * 3.2);
-      // Half-revolution polarity alternation (faster & more demanding on Level 2+ / Finale)
+      // Half-revolution polarity alternation (Level 1 forgiving, Level 2+ faster & more demanding)
       const lvl = state.level || 1;
-      const speedMult = lvl >= 3 ? 1.75 : lvl >= 2 ? 1.45 : 1.0;
+      const speedMult = lvl >= 3 ? 1.75 : lvl >= 2 ? 1.45 : 0.85;
       const deltaAngle = (el.commutatorRpm / 60) * Math.PI * 2 * dt * 0.032 * speedMult;
       el.rotorAngleRad += deltaAngle;
       el.innerRotorAngleRad -= deltaAngle * 1.45;
@@ -412,12 +412,16 @@
       }
 
       // Primary objective: uninterrupted DC flow maintains stability; interruptions drain it
+      // Balanced independently per level for progressive difficulty
+      const recoverRate = lvl >= 2 ? 0.075 : 0.12;
+      const discDrain = lvl >= 2 ? 0.16 : 0.09;
+      const revDrain = lvl >= 2 ? 0.22 : 0.12;
       if (el.circuitComplete && el.commutationSynced) {
-        el.stability = clamp(el.stability + dt * 0.095, 0, 1);
+        el.stability = clamp(el.stability + dt * recoverRate, 0, 1);
       } else if (!el.brushesConnected) {
-        el.stability = clamp(el.stability - dt * 0.14, 0, 1);
+        el.stability = clamp(el.stability - dt * discDrain, 0, 1);
       } else {
-        el.stability = clamp(el.stability - dt * 0.19, 0, 1);
+        el.stability = clamp(el.stability - dt * revDrain, 0, 1);
       }
 
       // Hard-difficulty trip protections
