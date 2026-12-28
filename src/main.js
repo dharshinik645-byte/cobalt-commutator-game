@@ -5,13 +5,25 @@
   const ctx = canvas.getContext('2d');
 
   const overlay = document.getElementById('boot-overlay');
+  const levelSelectOverlay = document.getElementById('level-select-overlay');
+  const pauseOverlay = document.getElementById('pause-overlay');
   const victoryOverlay = document.getElementById('victory-overlay');
   const victoryTitle = document.getElementById('victory-title');
   const victoryDesc = document.getElementById('victory-desc');
   const failureOverlay = document.getElementById('failure-overlay');
+  const btnLevelSelect = document.getElementById('btn-level-select');
+  const btnLvl1 = document.getElementById('btn-lvl-1');
+  const btnLvl2 = document.getElementById('btn-lvl-2');
+  const btnLvl3 = document.getElementById('btn-lvl-3');
+  const btnLvlBack = document.getElementById('btn-lvl-back');
+  const btnResume = document.getElementById('btn-resume');
+  const btnPauseRestart = document.getElementById('btn-pause-restart');
+  const btnPauseMenu = document.getElementById('btn-pause-menu');
   const btnNextLevel = document.getElementById('btn-next-level');
   const btnVictoryRetry = document.getElementById('btn-victory-retry');
+  const btnVictoryMenu = document.getElementById('btn-victory-menu');
   const btnRetryLevel = document.getElementById('btn-retry-level');
+  const btnFailureMenu = document.getElementById('btn-failure-menu');
   const btnStart = document.getElementById('btn-start');
   const btnBreaker = document.getElementById('btn-breaker');
   const btnFlip = document.getElementById('btn-flip');
@@ -142,12 +154,19 @@
     btnPause.textContent = state.mode === 'PAUSED' ? 'RESUME [P]' : 'PAUSE [P]';
 
     overlay.classList.toggle('hidden', state.mode !== 'BOOT');
+    levelSelectOverlay.classList.toggle('hidden', state.mode !== 'LEVEL_SELECT');
+    pauseOverlay.classList.toggle('hidden', state.mode !== 'PAUSED');
     victoryOverlay.classList.toggle('hidden', state.mode !== 'VICTORY');
     failureOverlay.classList.toggle('hidden', state.mode !== 'FAILED');
     if (state.mode === 'VICTORY') {
-      const nextLvl = (state.level || 1) + 1;
-      victoryTitle.textContent = `LEVEL ${String(state.level || 1).padStart(2, '0')} CLEARED`;
-      victoryDesc.textContent = `Uninterrupted direct current maintained for ${state.targetSurvivalSec || 30}s. Ready to advance to Level ${String(nextLvl).padStart(2, '0')}.`;
+      const curLvl = state.level || 1;
+      const isFinal = curLvl >= 3;
+      const nextLvl = curLvl + 1;
+      victoryTitle.textContent = isFinal ? 'SECTOR G1408 SECURED' : `LEVEL ${String(curLvl).padStart(2, '0')} CLEARED`;
+      victoryDesc.textContent = isFinal
+        ? 'All levels completed! You mastered the cobalt-alloy commutator under extreme deep-crust hazards.'
+        : `Uninterrupted direct current maintained for ${state.targetSurvivalSec || 30}s. Ready to advance to Level ${String(nextLvl).padStart(2, '0')}.`;
+      btnNextLevel.classList.toggle('hidden', isFinal);
       btnNextLevel.textContent = `ADVANCE TO LEVEL ${String(nextLvl).padStart(2, '0')}`;
     }
 
@@ -209,7 +228,37 @@
   function bindEvents() {
     window.addEventListener('resize', resizeCanvas);
 
-    btnStart.addEventListener('click', () => G1408.toggleBreaker(state));
+    btnStart.addEventListener('click', () => {
+      state = G1408.startLevel(state, 1);
+      lastLogSignature = '';
+    });
+    btnLevelSelect.addEventListener('click', () => {
+      state.mode = 'LEVEL_SELECT';
+    });
+    btnLvl1.addEventListener('click', () => {
+      state = G1408.startLevel(state, 1);
+      lastLogSignature = '';
+    });
+    btnLvl2.addEventListener('click', () => {
+      state = G1408.startLevel(state, 2);
+      lastLogSignature = '';
+    });
+    btnLvl3.addEventListener('click', () => {
+      state = G1408.startLevel(state, 3);
+      lastLogSignature = '';
+    });
+    btnLvlBack.addEventListener('click', () => {
+      state.mode = 'BOOT';
+    });
+    btnResume.addEventListener('click', togglePause);
+    btnPauseRestart.addEventListener('click', handleReset);
+    const goMainMenu = () => {
+      state = G1408.createGameState();
+      lastLogSignature = '';
+    };
+    btnPauseMenu.addEventListener('click', goMainMenu);
+    btnVictoryMenu.addEventListener('click', goMainMenu);
+    btnFailureMenu.addEventListener('click', goMainMenu);
     btnNextLevel.addEventListener('click', () => {
       state = G1408.startLevel(state, (state.level || 1) + 1);
       lastLogSignature = '';

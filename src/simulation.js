@@ -184,9 +184,9 @@
     state.ui.shakeMagnitude = Math.max(0, state.ui.shakeMagnitude - dt * 24);
     updateParticles(state, dt);
 
-    if (state.mode === 'PAUSED' || state.mode === 'BOOT' || state.mode === 'VICTORY' || state.mode === 'FAILED') {
-      // Gentle idle animation during boot screen.
-      if (state.mode === 'BOOT') {
+    if (state.mode === 'PAUSED' || state.mode === 'BOOT' || state.mode === 'LEVEL_SELECT' || state.mode === 'VICTORY' || state.mode === 'FAILED') {
+      // Gentle idle animation during menu screens.
+      if (state.mode === 'BOOT' || state.mode === 'LEVEL_SELECT') {
         state.electrical.rotorAngleRad += dt * 1.4;
       }
       return;
