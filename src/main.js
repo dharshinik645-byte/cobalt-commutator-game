@@ -323,6 +323,7 @@
     const totalSwitches = () => 2 + state.nodes.length;
 
     window.addEventListener('keydown', (e) => {
+      if (e.repeat) return; // Prevent accidental multiple inputs from held keys
       if (G1408.audio) G1408.audio.unlock();
       if (e.code === 'Enter') {
         e.preventDefault();
