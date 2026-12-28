@@ -111,7 +111,8 @@
     return {
       title: 'G1408: Cobalt Commutator',
       level: 1,
-      mode: 'BOOT', // BOOT | PLAYING | PAUSED | TRIPPED
+      targetSurvivalSec: 30,
+      mode: 'BOOT', // BOOT | PLAYING | PAUSED | TRIPPED | VICTORY | FAILED
       difficulty: 'HARD',
       time: {
         elapsed: 0,
@@ -224,17 +225,33 @@
     return `T+${mm}:${ss}`;
   }
 
-  function resetState(state) {
+  function startLevel(state, level) {
     const fresh = createGameState();
     fresh.viewport = { ...state.viewport };
+    fresh.level = level;
+    fresh.targetSurvivalSec = level === 1 ? 30 : 45;
+    fresh.nodes = createInitialNodes(level);
+    fresh.environment.magneticTremorsEnabled = level >= 2;
+    fresh.environment.empInterferenceEnabled = level >= 2;
     fresh.mode = 'PLAYING';
     fresh.electrical.breakerClosed = true;
-    pushLog(fresh, 'info', 'Commutator reset. Main breaker closed.');
+    fresh.ui.tutorial.step = level === 1 ? 0 : 4;
+    fresh.faultLog = [];
+    if (level === 1) {
+      pushLog(fresh, 'info', 'LVL 01: Maintain DC flow for 30s. Tremors & EMP OFF.');
+    } else {
+      pushLog(fresh, 'warn', `LVL 0${level}: 5-node grid active. Tremors & EMP ONLINE.`);
+    }
     return fresh;
+  }
+
+  function resetState(state) {
+    return startLevel(state, state.level || 1);
   }
 
   G1408.createGameState = createGameState;
   G1408.pushLog = pushLog;
   G1408.formatTime = formatTime;
+  G1408.startLevel = startLevel;
   G1408.resetState = resetState;
 })();

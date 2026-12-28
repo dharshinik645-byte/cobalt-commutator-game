@@ -81,6 +81,32 @@
         </div>
       </div>
 
+      <div id="victory-overlay" class="overlay hidden">
+        <div class="panel">
+          <p class="eyebrow">SECTOR G1408 &bull; LEVEL COMPLETE</p>
+          <h2 id="victory-title">LEVEL 01 CLEARED</h2>
+          <p class="desc" id="victory-desc">
+            Uninterrupted direct current maintained through the cobalt-alloy commutator.
+            Ready to advance to Sector Level 02 with full 5-node grid load.
+          </p>
+          <div class="btn-group">
+            <button id="btn-next-level" type="button">ADVANCE TO LEVEL 02</button>
+            <button id="btn-victory-retry" type="button">REPLAY LEVEL</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="failure-overlay" class="overlay hidden">
+        <div class="panel">
+          <p class="eyebrow" style="color:#ef4444;">SECTOR G1408 &bull; CIRCUIT FAILURE</p>
+          <h2>STABILITY COLLAPSE</h2>
+          <p class="desc" id="failure-desc">
+            Circuit stability reached 0%. Direct current flow was interrupted for too long.
+          </p>
+          <button id="btn-retry-level" type="button" class="hazard">RETRY LEVEL [R]</button>
+        </div>
+      </div>
+
       <aside class="hud-drawer" aria-label="Event log">
         <div class="drawer-head">
           <span>FAULT &amp; TELEMETRY LOG</span>

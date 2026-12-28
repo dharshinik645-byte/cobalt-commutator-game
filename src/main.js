@@ -5,6 +5,13 @@
   const ctx = canvas.getContext('2d');
 
   const overlay = document.getElementById('boot-overlay');
+  const victoryOverlay = document.getElementById('victory-overlay');
+  const victoryTitle = document.getElementById('victory-title');
+  const victoryDesc = document.getElementById('victory-desc');
+  const failureOverlay = document.getElementById('failure-overlay');
+  const btnNextLevel = document.getElementById('btn-next-level');
+  const btnVictoryRetry = document.getElementById('btn-victory-retry');
+  const btnRetryLevel = document.getElementById('btn-retry-level');
   const btnStart = document.getElementById('btn-start');
   const btnBreaker = document.getElementById('btn-breaker');
   const btnFlip = document.getElementById('btn-flip');
@@ -105,7 +112,8 @@
     hudLevel.textContent = `LVL ${String(state.level || 1).padStart(2, '0')}`;
 
     const tStr = G1408.formatTime(state.time.simTime).replace('T+', '');
-    hudTimer.textContent = tStr;
+    const targetStr = G1408.formatTime(state.targetSurvivalSec || 30).replace('T+', '');
+    hudTimer.textContent = `${tStr} / ${targetStr}`;
     hudUptime.textContent = `T+${tStr}`;
 
     let statusText = state.mode;
@@ -134,6 +142,14 @@
     btnPause.textContent = state.mode === 'PAUSED' ? 'RESUME [P]' : 'PAUSE [P]';
 
     overlay.classList.toggle('hidden', state.mode !== 'BOOT');
+    victoryOverlay.classList.toggle('hidden', state.mode !== 'VICTORY');
+    failureOverlay.classList.toggle('hidden', state.mode !== 'FAILED');
+    if (state.mode === 'VICTORY') {
+      const nextLvl = (state.level || 1) + 1;
+      victoryTitle.textContent = `LEVEL ${String(state.level || 1).padStart(2, '0')} CLEARED`;
+      victoryDesc.textContent = `Uninterrupted direct current maintained for ${state.targetSurvivalSec || 30}s. Ready to advance to Level ${String(nextLvl).padStart(2, '0')}.`;
+      btnNextLevel.textContent = `ADVANCE TO LEVEL ${String(nextLvl).padStart(2, '0')}`;
+    }
 
     const logSig = state.faultLog.map((e) => `${e.t.toFixed(1)}:${e.text}`).join('|');
     if (logSig !== lastLogSignature) {
@@ -194,6 +210,12 @@
     window.addEventListener('resize', resizeCanvas);
 
     btnStart.addEventListener('click', () => G1408.toggleBreaker(state));
+    btnNextLevel.addEventListener('click', () => {
+      state = G1408.startLevel(state, (state.level || 1) + 1);
+      lastLogSignature = '';
+    });
+    btnVictoryRetry.addEventListener('click', handleReset);
+    btnRetryLevel.addEventListener('click', handleReset);
     btnBreaker.addEventListener('click', () => G1408.toggleBreaker(state));
     btnFlip.addEventListener('click', () => {
       state.ui.selectedSwitchIndex = 0;

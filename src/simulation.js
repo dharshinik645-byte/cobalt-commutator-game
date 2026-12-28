@@ -161,7 +161,7 @@
     state.ui.shakeMagnitude = Math.max(0, state.ui.shakeMagnitude - dt * 24);
     updateParticles(state, dt);
 
-    if (state.mode === 'PAUSED' || state.mode === 'BOOT') {
+    if (state.mode === 'PAUSED' || state.mode === 'BOOT' || state.mode === 'VICTORY' || state.mode === 'FAILED') {
       // Gentle idle animation during boot screen.
       if (state.mode === 'BOOT') {
         state.electrical.rotorAngleRad += dt * 1.4;
@@ -311,7 +311,18 @@
 
       // Hard-difficulty trip protections
       if (el.stability <= 0) {
-        tripBreaker(state, 'DC STABILITY COLLAPSE');
+        el.breakerClosed = false;
+        el.circuitComplete = false;
+        el.tripReason = 'DC STABILITY COLLAPSE';
+        state.mode = 'FAILED';
+        state.ui.flashAlpha = 0.85;
+        state.ui.shakeMagnitude = 12;
+        G1408.pushLog(state, 'crit', 'FAILURE: Circuit stability reached 0%.');
+        return;
+      } else if (state.time.simTime >= (state.targetSurvivalSec || 30) && el.circuitComplete) {
+        state.mode = 'VICTORY';
+        G1408.pushLog(state, 'info', `LVL 0${state.level} COMPLETE! Uninterrupted DC maintained.`);
+        return;
       } else if (el.coreTempC >= el.thermalLimitC) {
         tripBreaker(state, `THERMAL RUNAWAY (${el.coreTempC.toFixed(1)}°C)`);
       } else if (el.busVoltage < 405) {
