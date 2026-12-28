@@ -141,6 +141,14 @@
         seismicPhase: 0,
         magneticTremorsEnabled: false, // Level 1: disabled
         empInterferenceEnabled: false, // Level 1: disabled
+        emp: {
+          timerSec: 13.0,
+          warningSec: 3.5,
+          activeSec: 0,
+          lockedSwitchId: null,
+          lockRemainingSec: 0,
+          lastUsedSwitchId: 'brush-pos',
+        },
       },
       electrical: {
         breakerClosed: false,

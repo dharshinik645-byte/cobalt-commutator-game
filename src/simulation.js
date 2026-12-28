@@ -64,9 +64,19 @@
     );
   }
 
+  function isSwitchLocked(state, switchId) {
+    const emp = state.environment.emp;
+    return Boolean(emp && emp.lockedSwitchId === switchId && emp.lockRemainingSec > 0);
+  }
+
   function toggleNode(state, nodeId) {
+    if (isSwitchLocked(state, nodeId)) {
+      G1408.pushLog(state, 'warn', `EMP LOCKED: ${nodeId.toUpperCase()} (${state.environment.emp.lockRemainingSec.toFixed(1)}s).`);
+      return;
+    }
     const node = state.nodes.find((n) => n.id === nodeId);
     if (!node) return;
+    if (state.environment.emp) state.environment.emp.lastUsedSwitchId = nodeId;
     node.enabled = !node.enabled;
     node.status = node.enabled ? (state.electrical.breakerClosed ? 'NOMINAL' : 'ARMED') : 'OFFLINE';
     G1408.pushLog(
@@ -85,8 +95,13 @@
   }
 
   function toggleBrushesConnected(state) {
+    if (isSwitchLocked(state, 'brush-conn')) {
+      G1408.pushLog(state, 'warn', `EMP LOCKED: BRUSH CONTACTS (${state.environment.emp.lockRemainingSec.toFixed(1)}s).`);
+      return;
+    }
     const el = state.electrical;
     el.brushesConnected = !el.brushesConnected;
+    if (state.environment.emp) state.environment.emp.lastUsedSwitchId = 'brush-conn';
     if (state.ui.tutorial) state.ui.tutorial.didToggleConnect = true;
     if (!el.brushesConnected) {
       el.commutationSynced = false;
@@ -105,9 +120,14 @@
   }
 
   function flipBrushes(state) {
+    if (isSwitchLocked(state, 'brush-pos')) {
+      G1408.pushLog(state, 'warn', `EMP LOCKED: ROTOR BRUSHES (${state.environment.emp.lockRemainingSec.toFixed(1)}s).`);
+      return;
+    }
     const el = state.electrical;
     el.brushPosition = el.brushPosition === 'A' ? 'B' : 'A';
     el.lastFlipTime = state.time.simTime;
+    if (state.environment.emp) state.environment.emp.lastUsedSwitchId = 'brush-pos';
     if (state.ui.tutorial) state.ui.tutorial.didFlip = true;
     const matched = el.brushPosition === el.rotorPolarity;
     if (el.breakerClosed) {
@@ -175,6 +195,35 @@
 
     if (el.coolantCooldown > 0) {
       el.coolantCooldown = Math.max(0, el.coolantCooldown - dt);
+    }
+
+    // Periodic EMP events (Level 2+)
+    if (env.empInterferenceEnabled && env.emp) {
+      const emp = env.emp;
+      if (emp.lockRemainingSec > 0) {
+        emp.lockRemainingSec = Math.max(0, emp.lockRemainingSec - dt);
+        if (emp.lockRemainingSec === 0) {
+          emp.lockedSwitchId = null;
+        }
+      }
+      if (emp.activeSec > 0) {
+        emp.activeSec = Math.max(0, emp.activeSec - dt);
+      }
+      emp.timerSec -= dt;
+      if (emp.timerSec <= 0) {
+        emp.activeSec = 1.6;
+        emp.timerSec = 14.0 + Math.random() * 5.0;
+        emp.lockedSwitchId = emp.lastUsedSwitchId || 'brush-pos';
+        emp.lockRemainingSec = 4.5;
+        state.ui.flashAlpha = 0.65;
+        state.ui.shakeMagnitude = 8;
+        spawnSparkBurst(state, 18, 1.1);
+        G1408.pushLog(
+          state,
+          'crit',
+          `EMP SURGE! ${emp.lockedSwitchId.toUpperCase()} locked for ${emp.lockRemainingSec.toFixed(1)}s.`
+        );
+      }
     }
 
     // Level 1 disables magnetic ore tremors and EMP interference

@@ -644,6 +644,31 @@
       ctx.strokeRect(radius + 6, -40, 44, 80);
     }
 
+    // EMP switch-lock visual effect on rotor or brush contacts
+    const emp = state.environment.emp;
+    if (emp && emp.lockRemainingSec > 0) {
+      if (emp.lockedSwitchId === 'brush-pos') {
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, radius + 28, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = '#ef4444';
+        ctx.font = 'bold 10px ui-monospace, Consolas, monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(`EMP LOCKED ${emp.lockRemainingSec.toFixed(1)}s`, 0, -radius - 34);
+      } else if (emp.lockedSwitchId === 'brush-conn') {
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(-radius - 52, -42, 48, 84);
+        ctx.strokeRect(radius + 4, -42, 48, 84);
+        ctx.fillStyle = '#ef4444';
+        ctx.font = 'bold 9px ui-monospace, Consolas, monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(`LOCKED ${emp.lockRemainingSec.toFixed(1)}s`, -radius - 28, -48);
+      }
+    }
+
     // Core readout hub
     ctx.fillStyle = '#060b14';
     ctx.strokeStyle = !el.breakerClosed ? '#334155' : el.commutationSynced ? '#38bdf8' : '#f59e0b';
@@ -710,6 +735,17 @@
         ctx.strokeStyle = 'rgba(56, 189, 248, 0.75)';
         ctx.lineWidth = 1.5;
         ctx.strokeRect(r.x - 4, r.y - 4, r.w + 8, r.h + 8);
+      }
+
+      const emp = state.environment.emp;
+      if (emp && emp.lockRemainingSec > 0 && emp.lockedSwitchId === node.id) {
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(r.x - 6, r.y - 6, r.w + 12, r.h + 12);
+        ctx.fillStyle = '#ef4444';
+        ctx.font = 'bold 9px ui-monospace, Consolas, monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(`EMP LOCKED ${emp.lockRemainingSec.toFixed(1)}s`, r.cx, r.y - 10);
       }
 
       // Keybind badge
@@ -809,6 +845,66 @@
     ctx.restore();
   }
 
+  function drawEMPEffects(ctx, state, w, h) {
+    const env = state.environment;
+    if (!env.empInterferenceEnabled || !env.emp) return;
+    const emp = env.emp;
+
+    // Warning indicator & countdown before EMP strikes
+    if (emp.timerSec <= emp.warningSec && emp.activeSec <= 0 && state.mode === 'PLAYING') {
+      const pulse = 0.55 + 0.45 * Math.sin(state.time.simTime * 14);
+      const bw = 300;
+      const bh = 28;
+      const bx = (w - bw) * 0.5;
+      const by = 86;
+
+      ctx.save();
+      ctx.fillStyle = `rgba(127, 29, 29, ${0.75 * pulse})`;
+      ctx.strokeStyle = '#ef4444';
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(bx, by, bw, bh);
+      ctx.strokeRect(bx, by, bw, bh);
+      ctx.fillStyle = '#fecaca';
+      ctx.font = 'bold 11px ui-monospace, Consolas, monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(`EMP WARNING // PULSE IN ${emp.timerSec.toFixed(1)}s`, w * 0.5, by + 18);
+      ctx.restore();
+    }
+
+    // Electrical interference animation when EMP is active
+    if (emp.activeSec > 0) {
+      ctx.save();
+      const intensity = Math.min(1, emp.activeSec / 1.2);
+      ctx.fillStyle = `rgba(56, 189, 248, ${0.08 * intensity})`;
+      ctx.fillRect(0, 0, w, h);
+
+      // Horizontal static scanlines
+      ctx.fillStyle = `rgba(186, 230, 253, ${0.28 * intensity})`;
+      for (let i = 0; i < 18; i++) {
+        const y = Math.random() * h;
+        const barH = 1 + Math.random() * 3;
+        ctx.fillRect(0, y, w, barH);
+      }
+
+      // Jagged interference arcs
+      ctx.strokeStyle = `rgba(56, 189, 248, ${0.65 * intensity})`;
+      ctx.lineWidth = 1.5;
+      for (let b = 0; b < 3; b++) {
+        ctx.beginPath();
+        let x = 0;
+        let y = h * (0.2 + b * 0.3);
+        ctx.moveTo(x, y);
+        while (x < w) {
+          x += 40 + Math.random() * 60;
+          y += (Math.random() - 0.5) * 36;
+          ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
   function renderFrame(ctx, state) {
     const vp = state.viewport;
     const w = vp.logicalWidth;
@@ -845,6 +941,7 @@
     drawNodes(ctx, state);
     drawOscilloscope(ctx, state, w, h);
     drawTutorialBanner(ctx, state, w);
+    drawEMPEffects(ctx, state, w, h);
 
     if (state.mode === 'TRIPPED') {
       ctx.fillStyle = 'rgba(239, 68, 68, 0.14)';
