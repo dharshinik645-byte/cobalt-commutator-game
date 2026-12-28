@@ -2,8 +2,8 @@
   const G1408 = (window.G1408 = window.G1408 || {});
 
   function createInitialNodes(level) {
-    if (level === 1) {
-      // Level 1: simple two-node introductory commutator layout
+    if (level === 1 || level === 3) {
+      // Level 1 (intro) & Level 3 (high-pressure finale): focused two-node commutator
       return [
         {
           id: 'drill',
@@ -12,11 +12,11 @@
           nx: 0.2,
           ny: 0.48,
           enabled: true,
-          loadKW: 180,
-          baseLoadKW: 180,
+          loadKW: level === 3 ? 240 : 180,
+          baseLoadKW: level === 3 ? 240 : 180,
           priority: 'PRODUCTION',
           status: 'NOMINAL',
-          heatFactor: 0.9,
+          heatFactor: level === 3 ? 1.35 : 0.9,
           voltageV: 0,
           currentA: 0,
         },
@@ -27,11 +27,11 @@
           nx: 0.8,
           ny: 0.48,
           enabled: true,
-          loadKW: 120,
-          baseLoadKW: 120,
+          loadKW: level === 3 ? 160 : 120,
+          baseLoadKW: level === 3 ? 160 : 120,
           priority: 'AIR',
           status: 'NOMINAL',
-          heatFactor: 0.5,
+          heatFactor: level === 3 ? 0.8 : 0.5,
           voltageV: 0,
           currentA: 0,
         },
@@ -241,7 +241,7 @@
     const fresh = createGameState();
     fresh.viewport = { ...state.viewport };
     fresh.level = level;
-    fresh.targetSurvivalSec = level === 1 ? 30 : 45;
+    fresh.targetSurvivalSec = level === 1 ? 30 : level === 2 ? 45 : 60;
     fresh.nodes = createInitialNodes(level);
     fresh.environment.magneticTremorsEnabled = level >= 2;
     fresh.environment.empInterferenceEnabled = level >= 2;
@@ -251,8 +251,10 @@
     fresh.faultLog = [];
     if (level === 1) {
       pushLog(fresh, 'info', 'LVL 01: Maintain DC flow for 30s. Tremors & EMP OFF.');
+    } else if (level === 2) {
+      pushLog(fresh, 'warn', 'LVL 02: 5-node grid active. Tremors & EMP ONLINE.');
     } else {
-      pushLog(fresh, 'warn', `LVL 0${level}: 5-node grid active. Tremors & EMP ONLINE.`);
+      pushLog(fresh, 'crit', 'LVL 03 FINALE: 2-node high-pressure grid! 60s survival.');
     }
     return fresh;
   }

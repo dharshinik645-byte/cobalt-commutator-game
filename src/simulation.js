@@ -212,7 +212,7 @@
       emp.timerSec -= dt;
       if (emp.timerSec <= 0) {
         emp.activeSec = 1.6;
-        emp.timerSec = 14.0 + Math.random() * 5.0;
+        emp.timerSec = (state.level || 1) >= 3 ? (10.0 + Math.random() * 4.0) : (14.0 + Math.random() * 5.0);
         emp.lockedSwitchId = emp.lastUsedSwitchId || 'brush-pos';
         emp.lockRemainingSec = 4.5;
         state.ui.flashAlpha = 0.65;
@@ -237,7 +237,7 @@
       if (env.tremors) {
         env.tremors.nextSpawnSec -= dt;
         if (env.tremors.nextSpawnSec <= 0) {
-          env.tremors.nextSpawnSec = 9.0 + Math.random() * 4.5;
+          env.tremors.nextSpawnSec = (state.level || 1) >= 3 ? (6.5 + Math.random() * 3.0) : (9.0 + Math.random() * 4.5);
           const lanes = [0.28, 0.48, 0.68];
           const laneY = lanes[Math.floor(Math.random() * lanes.length)] * state.viewport.logicalHeight;
           const fromLeft = Math.random() > 0.5;
@@ -311,8 +311,9 @@
       // Commutator rotor RPM tracks frequency
       const targetRpm = (el.frequencyHz / el.nominalFreqHz) * el.targetRpm;
       el.commutatorRpm += (targetRpm - el.commutatorRpm) * Math.min(1, dt * 3.2);
-      // Half-revolution polarity alternation (faster & more demanding on Level 2+)
-      const speedMult = (state.level || 1) >= 2 ? 1.45 : 1.0;
+      // Half-revolution polarity alternation (faster & more demanding on Level 2+ / Finale)
+      const lvl = state.level || 1;
+      const speedMult = lvl >= 3 ? 1.75 : lvl >= 2 ? 1.45 : 1.0;
       const deltaAngle = (el.commutatorRpm / 60) * Math.PI * 2 * dt * 0.032 * speedMult;
       el.rotorAngleRad += deltaAngle;
       el.innerRotorAngleRad -= deltaAngle * 1.45;
