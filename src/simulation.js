@@ -264,11 +264,21 @@
             continue;
           }
           tr.x += tr.vx * dt;
-          // Interfere with nearby commutator
-          if (Math.hypot(tr.x - cx, tr.y - cy) < 165) {
-            seismicSpike = Math.max(seismicSpike, 0.35);
-            state.ui.shakeMagnitude = Math.max(state.ui.shakeMagnitude, 3.5);
-            if (Math.random() < dt * 8) spawnSparkBurst(state, 2, 0.7);
+          // Collision with central commutator
+          if (Math.hypot(tr.x - cx, tr.y - cy) < tr.radius + 75) {
+            seismicSpike = Math.max(seismicSpike, 0.28);
+            state.electrical.stability = clamp(state.electrical.stability - dt * 0.06, 0.05, 1);
+            state.ui.shakeMagnitude = Math.max(state.ui.shakeMagnitude, 3.0);
+            if (Math.random() < dt * 7) spawnSparkBurst(state, 2, 0.65);
+          }
+          // Collision with substation nodes
+          for (const node of state.nodes) {
+            const nx = node.nx * state.viewport.logicalWidth;
+            const ny = node.ny * state.viewport.logicalHeight;
+            if (Math.hypot(tr.x - nx, tr.y - ny) < tr.radius + 52) {
+              node.interferenceSec = 1.1;
+              state.electrical.stability = clamp(state.electrical.stability - dt * 0.04, 0.05, 1);
+            }
           }
           // Remove once it finishes crossing the designated path
           if ((tr.vx > 0 && tr.x >= tr.endX) || (tr.vx < 0 && tr.x <= tr.endX)) {
@@ -375,6 +385,9 @@
 
       // Update per-node status, voltage, and current
       for (const node of state.nodes) {
+        if (node.interferenceSec > 0) {
+          node.interferenceSec = Math.max(0, node.interferenceSec - dt);
+        }
         if (!node.enabled) {
           node.status = 'OFFLINE';
           node.voltageV = 0;
@@ -386,7 +399,9 @@
         } else {
           node.voltageV = Math.max(0, el.busVoltage * rectifiedVoltageFactor);
           node.currentA = (node.loadKW * 1000) / Math.max(120, node.voltageV);
-          if (loadRatio > 0.96 || el.coreTempC > 100) {
+          if (node.interferenceSec > 0) {
+            node.status = 'INTERFERENCE';
+          } else if (loadRatio > 0.96 || el.coreTempC > 100) {
             node.status = 'OVERLOAD';
           } else if (loadRatio > 0.82 || el.arcRisk > 0.6) {
             node.status = 'STRESSED';

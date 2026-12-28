@@ -14,6 +14,7 @@
       case 'NOMINAL':
         return '#38bdf8';
       case 'STRESSED':
+      case 'INTERFERENCE':
         return '#f59e0b';
       case 'OVERLOAD':
         return '#ef4444';
@@ -772,6 +773,12 @@
         ctx.font = 'bold 9px ui-monospace, Consolas, monospace';
         ctx.textAlign = 'center';
         ctx.fillText(`EMP LOCKED ${emp.lockRemainingSec.toFixed(1)}s`, r.cx, r.y - 10);
+      } else if (node.interferenceSec > 0) {
+        ctx.strokeStyle = '#f59e0b';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([4, 4]);
+        ctx.strokeRect(r.x - 5, r.y - 5, r.w + 10, r.h + 10);
+        ctx.setLineDash([]);
       }
 
       // Keybind badge
