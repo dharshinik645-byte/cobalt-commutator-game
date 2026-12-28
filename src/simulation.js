@@ -79,6 +79,7 @@
     if (state.environment.emp) state.environment.emp.lastUsedSwitchId = nodeId;
     node.enabled = !node.enabled;
     node.status = node.enabled ? (state.electrical.breakerClosed ? 'NOMINAL' : 'ARMED') : 'OFFLINE';
+    if (G1408.audio) G1408.audio.playSwitchFlip();
     G1408.pushLog(
       state,
       'info',
@@ -101,6 +102,7 @@
     }
     const el = state.electrical;
     el.brushesConnected = !el.brushesConnected;
+    if (G1408.audio) G1408.audio.playSwitchFlip();
     if (state.environment.emp) state.environment.emp.lastUsedSwitchId = 'brush-conn';
     if (state.ui.tutorial) state.ui.tutorial.didToggleConnect = true;
     if (!el.brushesConnected) {
@@ -127,6 +129,7 @@
     const el = state.electrical;
     el.brushPosition = el.brushPosition === 'A' ? 'B' : 'A';
     el.lastFlipTime = state.time.simTime;
+    if (G1408.audio) G1408.audio.playSwitchFlip();
     if (state.environment.emp) state.environment.emp.lastUsedSwitchId = 'brush-pos';
     if (state.ui.tutorial) state.ui.tutorial.didFlip = true;
     const matched = el.brushPosition === el.rotorPolarity;
@@ -218,6 +221,7 @@
         state.ui.flashAlpha = 0.65;
         state.ui.shakeMagnitude = 8;
         spawnSparkBurst(state, 18, 1.1);
+        if (G1408.audio) G1408.audio.playEMP();
         G1408.pushLog(
           state,
           'crit',
@@ -260,7 +264,10 @@
           const tr = env.tremors.active[i];
           if (tr.warningSec > 0) {
             tr.warningSec = Math.max(0, tr.warningSec - dt);
-            if (tr.warningSec === 0) tr.active = true;
+            if (tr.warningSec === 0) {
+              tr.active = true;
+              if (G1408.audio) G1408.audio.playTremor();
+            }
             continue;
           }
           tr.x += tr.vx * dt;
@@ -381,6 +388,7 @@
       const sparkChance = (state.level || 1) >= 2 ? 0.14 + el.arcRisk * 0.65 : 0.05 + el.arcRisk * 0.45;
       if (Math.random() < sparkChance) {
         spawnSparkBurst(state, 1 + Math.floor(el.arcRisk * 5), el.arcRisk);
+        if (G1408.audio && Math.random() < 0.25) G1408.audio.playSpark();
       }
 
       // Update per-node status, voltage, and current
@@ -432,10 +440,13 @@
         state.mode = 'FAILED';
         state.ui.flashAlpha = 0.85;
         state.ui.shakeMagnitude = 12;
+        if (G1408.audio) G1408.audio.playFailure();
         G1408.pushLog(state, 'crit', 'FAILURE: Circuit stability reached 0%.');
         return;
       } else if (state.time.simTime >= (state.targetSurvivalSec || 30) && el.circuitComplete) {
         state.mode = 'VICTORY';
+        state.ui.flashAlpha = 0.45;
+        if (G1408.audio) G1408.audio.playVictory();
         G1408.pushLog(state, 'info', `LVL 0${state.level} COMPLETE! Uninterrupted DC maintained.`);
         return;
       } else if (el.coreTempC >= el.thermalLimitC) {

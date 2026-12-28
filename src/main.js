@@ -237,6 +237,7 @@
     });
 
     canvas.addEventListener('click', (e) => {
+      if (G1408.audio) G1408.audio.unlock();
       if (state.mode === 'BOOT') return;
       const hit = hitTestNode(e.clientX, e.clientY);
       if (hit) {
@@ -273,6 +274,7 @@
     const totalSwitches = () => 2 + state.nodes.length;
 
     window.addEventListener('keydown', (e) => {
+      if (G1408.audio) G1408.audio.unlock();
       if (e.code === 'Enter') {
         e.preventDefault();
         if (state.mode === 'BOOT' || state.mode === 'TRIPPED') {
@@ -336,6 +338,7 @@
     }
 
     G1408.renderFrame(ctx, state);
+    if (G1408.audio) G1408.audio.updateContinuous(state);
     syncHUD();
     requestAnimationFrame(loop);
   }
