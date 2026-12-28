@@ -311,8 +311,9 @@
       // Commutator rotor RPM tracks frequency
       const targetRpm = (el.frequencyHz / el.nominalFreqHz) * el.targetRpm;
       el.commutatorRpm += (targetRpm - el.commutatorRpm) * Math.min(1, dt * 3.2);
-      // Half-revolution polarity alternation (playable hard-sim pace)
-      const deltaAngle = (el.commutatorRpm / 60) * Math.PI * 2 * dt * 0.032;
+      // Half-revolution polarity alternation (faster & more demanding on Level 2+)
+      const speedMult = (state.level || 1) >= 2 ? 1.45 : 1.0;
+      const deltaAngle = (el.commutatorRpm / 60) * Math.PI * 2 * dt * 0.032 * speedMult;
       el.rotorAngleRad += deltaAngle;
       el.innerRotorAngleRad -= deltaAngle * 1.45;
       el.phaseAngleRad += el.frequencyHz * Math.PI * 2 * dt;
@@ -366,8 +367,9 @@
         : clamp(tempStress * 0.2, 0, 1);
       el.arcRisk += (targetArc - el.arcRisk) * Math.min(1, dt * 2.5);
 
-      if (Math.random() < (0.05 + el.arcRisk * 0.45)) {
-        spawnSparkBurst(state, 1 + Math.floor(el.arcRisk * 4), el.arcRisk);
+      const sparkChance = (state.level || 1) >= 2 ? 0.14 + el.arcRisk * 0.65 : 0.05 + el.arcRisk * 0.45;
+      if (Math.random() < sparkChance) {
+        spawnSparkBurst(state, 1 + Math.floor(el.arcRisk * 5), el.arcRisk);
       }
 
       // Update per-node status, voltage, and current

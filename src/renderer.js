@@ -236,6 +236,24 @@
       ctx.fillStyle = '#0a1222';
     }
 
+    // Level 2+ additional heavy transformer banks & armored busbars
+    if ((state.level || 1) >= 2) {
+      for (const tx of [376, 868]) {
+        ctx.fillStyle = '#0f172a';
+        ctx.strokeStyle = '#334155';
+        ctx.lineWidth = 1.5;
+        ctx.fillRect(tx, 190, 36, 120);
+        ctx.strokeRect(tx, 190, 36, 120);
+        // Cooling fins & hazard indicator
+        ctx.fillStyle = '#1e293b';
+        for (let fy = 202; fy < 296; fy += 14) {
+          ctx.fillRect(tx + 4, fy, 28, 5);
+        }
+        ctx.fillStyle = '#f59e0b';
+        ctx.fillRect(tx + 14, 194, 8, 4);
+      }
+    }
+
     // Horizontal overhead crane / hoist girder
     ctx.fillStyle = '#0e172a';
     ctx.fillRect(0, 54, w, 18);
@@ -374,7 +392,7 @@
     drawWarningBeacon(ctx, 430, 548, t + 0.5, alertLevel);
     drawWarningBeacon(ctx, 850, 548, t + 1.6, alertLevel);
 
-    // Shaft depth markers
+    // Shaft depth markers & Level 2+ hazard warning indicator
     ctx.fillStyle = 'rgba(148, 179, 219, 0.52)';
     ctx.font = '10px ui-monospace, Consolas, monospace';
     ctx.fillText('DEPTH -1,408m  //  SECTOR G1408  //  COBALT VEIN B-4', 18, 22);
@@ -383,6 +401,14 @@
       18,
       36
     );
+    if ((state.level || 1) >= 2) {
+      const hPulse = 0.6 + 0.4 * Math.sin(t * 7);
+      ctx.fillStyle = `rgba(239, 68, 68, ${hPulse})`;
+      ctx.font = 'bold 10px ui-monospace, Consolas, monospace';
+      ctx.textAlign = 'right';
+      ctx.fillText('! HIGH-VOLTAGE / MAGNETIC TREMOR ZONE !', w - 18, 24);
+      ctx.textAlign = 'left';
+    }
     ctx.restore();
   }
 
@@ -951,7 +977,7 @@
         ctx.arc(tr.x, tr.y, tr.radius * 0.45, 0, Math.PI * 2);
         ctx.stroke();
 
-        // Jagged magnetic wave
+        // Jagged magnetic wave + drifting magnetic ore chunk
         ctx.strokeStyle = '#38bdf8';
         ctx.lineWidth = 2;
         ctx.beginPath();
@@ -961,6 +987,9 @@
           else ctx.lineTo(tr.x + dx, tr.y + dy);
         }
         ctx.stroke();
+
+        // Moving magnetic ore crystal core
+        drawCobaltCrystalCluster(ctx, tr.x, tr.y, 0.72, state.time.simTime * 3, 1);
       }
       ctx.restore();
     }
