@@ -232,6 +232,50 @@
       env.seismicPhase += dt * 0.42;
       env.seismicActivity = 0.14 + 0.12 * Math.sin(env.seismicPhase) + 0.06 * Math.sin(env.seismicPhase * 2.7);
       seismicSpike = Math.sin(env.seismicPhase * 3.1) > 0.94 ? 0.25 : 0;
+
+      // Moving magnetic ore tremors along designated paths
+      if (env.tremors) {
+        env.tremors.nextSpawnSec -= dt;
+        if (env.tremors.nextSpawnSec <= 0) {
+          env.tremors.nextSpawnSec = 9.0 + Math.random() * 4.5;
+          const lanes = [0.28, 0.48, 0.68];
+          const laneY = lanes[Math.floor(Math.random() * lanes.length)] * state.viewport.logicalHeight;
+          const fromLeft = Math.random() > 0.5;
+          env.tremors.active.push({
+            y: laneY,
+            startX: fromLeft ? 90 : state.viewport.logicalWidth - 90,
+            endX: fromLeft ? state.viewport.logicalWidth - 90 : 90,
+            x: fromLeft ? 90 : state.viewport.logicalWidth - 90,
+            vx: fromLeft ? 290 : -290,
+            radius: 75,
+            warningSec: 2.5,
+            active: false,
+          });
+          G1408.pushLog(state, 'warn', 'SEISMIC: Magnetic ore tremor incoming!');
+        }
+
+        const cx = state.viewport.logicalWidth * 0.5;
+        const cy = state.viewport.logicalHeight * 0.48;
+        for (let i = env.tremors.active.length - 1; i >= 0; i--) {
+          const tr = env.tremors.active[i];
+          if (tr.warningSec > 0) {
+            tr.warningSec = Math.max(0, tr.warningSec - dt);
+            if (tr.warningSec === 0) tr.active = true;
+            continue;
+          }
+          tr.x += tr.vx * dt;
+          // Interfere with nearby commutator
+          if (Math.hypot(tr.x - cx, tr.y - cy) < 165) {
+            seismicSpike = Math.max(seismicSpike, 0.35);
+            state.ui.shakeMagnitude = Math.max(state.ui.shakeMagnitude, 3.5);
+            if (Math.random() < dt * 8) spawnSparkBurst(state, 2, 0.7);
+          }
+          // Remove once it finishes crossing the designated path
+          if ((tr.vx > 0 && tr.x >= tr.endX) || (tr.vx < 0 && tr.x <= tr.endX)) {
+            env.tremors.active.splice(i, 1);
+          }
+        }
+      }
     } else {
       env.seismicActivity = 0;
       seismicSpike = 0;

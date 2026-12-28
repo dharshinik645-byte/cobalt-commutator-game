@@ -149,6 +149,10 @@
           lockRemainingSec: 0,
           lastUsedSwitchId: 'brush-pos',
         },
+        tremors: {
+          nextSpawnSec: 6.5,
+          active: [],
+        },
       },
       electrical: {
         breakerClosed: false,

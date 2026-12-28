@@ -905,6 +905,67 @@
     }
   }
 
+  function drawMagneticTremors(ctx, state, w) {
+    const env = state.environment;
+    if (!env.magneticTremorsEnabled || !env.tremors) return;
+
+    for (const tr of env.tremors.active) {
+      ctx.save();
+      if (tr.warningSec > 0) {
+        // Visible warning along designated path before activation
+        const pulse = 0.45 + 0.55 * Math.sin(state.time.simTime * 12);
+        ctx.strokeStyle = `rgba(245, 158, 11, ${0.55 * pulse})`;
+        ctx.lineWidth = 2;
+        ctx.setLineDash([10, 8]);
+        ctx.beginPath();
+        ctx.moveTo(tr.startX, tr.y);
+        ctx.lineTo(tr.endX, tr.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        const badgeX = tr.vx > 0 ? tr.startX + 95 : tr.startX - 95;
+        ctx.fillStyle = 'rgba(120, 53, 15, 0.85)';
+        ctx.strokeStyle = '#f59e0b';
+        ctx.lineWidth = 1.5;
+        ctx.fillRect(badgeX - 82, tr.y - 13, 164, 24);
+        ctx.strokeRect(badgeX - 82, tr.y - 13, 164, 24);
+        ctx.fillStyle = '#fef3c7';
+        ctx.font = 'bold 10px ui-monospace, Consolas, monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(`TREMOR IN ${tr.warningSec.toFixed(1)}s`, badgeX, tr.y + 3);
+      } else {
+        // Animated underground magnetic ore disturbance traveling along path
+        const grad = ctx.createRadialGradient(tr.x, tr.y, 4, tr.x, tr.y, tr.radius);
+        grad.addColorStop(0, 'rgba(245, 158, 11, 0.55)');
+        grad.addColorStop(0.5, 'rgba(56, 189, 248, 0.28)');
+        grad.addColorStop(1, 'rgba(29, 78, 216, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(tr.x, tr.y, tr.radius, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Concentric shock rings
+        ctx.strokeStyle = 'rgba(245, 158, 11, 0.65)';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.arc(tr.x, tr.y, tr.radius * 0.45, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Jagged magnetic wave
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (let dx = -44; dx <= 44; dx += 11) {
+          const dy = Math.sin(dx * 0.25 + state.time.simTime * 22) * 14;
+          if (dx === -44) ctx.moveTo(tr.x + dx, tr.y + dy);
+          else ctx.lineTo(tr.x + dx, tr.y + dy);
+        }
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
   function renderFrame(ctx, state) {
     const vp = state.viewport;
     const w = vp.logicalWidth;
@@ -939,6 +1000,7 @@
     drawConduits(ctx, state, cx, cy);
     drawCommutator(ctx, state, cx, cy);
     drawNodes(ctx, state);
+    drawMagneticTremors(ctx, state, w);
     drawOscilloscope(ctx, state, w, h);
     drawTutorialBanner(ctx, state, w);
     drawEMPEffects(ctx, state, w, h);
